@@ -1213,8 +1213,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .post .tag{cursor:pointer}
   .post .tag:hover{background:var(--coral);color:#fff}
   .card.post.clickable{cursor:pointer}
-  .card.post.clickable .whoclick,.card.post.clickable .foll-btn,.card.post.clickable .tag,.card.post.clickable .post-foot button{cursor:pointer}
-  .whoclick{display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;min-width:0}
+  .card.post.clickable .who-go,.card.post.clickable .foll-btn,.card.post.clickable .tag,.card.post.clickable .post-foot button{cursor:pointer}
+  .whoclick{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+  .who-go{cursor:pointer}
   .post h3,.br-hash,.post .photo{cursor:pointer}
   .story .ring{cursor:pointer}
   .mini-card{cursor:pointer}
@@ -2627,9 +2628,9 @@ function renderFeed(){
     el.onclick=()=>openFeedPost(i);
     el.innerHTML=`
       <div class="post-top">
-        <div class="whoclick" onclick="event.stopPropagation();openAuthor(window._feed[${i}])">
-          <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
-          <div class="who"><b>${esc(a.name)}</b><small>${esc(a.org||'')}</small></div>
+        <div class="whoclick">
+          <div class="av who-go" style="${avStyle(a)}" onclick="event.stopPropagation();openAuthor(window._feed[${i}])">${avInner(a)}</div>
+          <div class="who"><b class="who-go" onclick="event.stopPropagation();openAuthor(window._feed[${i}])">${esc(a.name)}</b><small>${esc(a.org||'')}</small></div>
         </div>
         ${followBtn}
       </div>
@@ -5578,9 +5579,9 @@ function renderBrowseFeed(keep){
     el.onclick=()=>openBrowsePost(i);  // 카드 어디를 눌러도 상세로
     el.innerHTML=`
       <div class="post-top">
-        <div class="whoclick" onclick="event.stopPropagation();openAuthor(window._browse[${i}])">
-          <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
-          <div class="who"><b>${a.name}</b><small>${a.org||''}</small></div>
+        <div class="whoclick">
+          <div class="av who-go" style="${avStyle(a)}" onclick="event.stopPropagation();openAuthor(window._browse[${i}])">${avInner(a)}</div>
+          <div class="who"><b class="who-go" onclick="event.stopPropagation();openAuthor(window._browse[${i}])">${a.name}</b><small>${a.org||''}</small></div>
         </div>
         ${followBtn}
       </div>
