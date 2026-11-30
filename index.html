@@ -322,6 +322,10 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   /* 사진 설명 진하게·밑줄 툴바 */
   /* 놀이 흐름 도식 */
   .flow-types{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px}
+  .flow-two-block{border:1px solid #efe7e2;border-radius:14px;padding:12px 12px 6px;margin:10px 0 0;background:#fffdfb}
+  .flow-two-h{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+  .flow-two-h b{font-size:14.5px;color:var(--coral-tx)}
+  .flow-two-h span{font-size:12px;color:var(--sub)}
   .flow-type-chip{border:1px solid #e7dcd6;background:#fff;color:#6a5f57;border-radius:14px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer}
   .flow-type-chip.on{background:var(--coral);color:#fff;border-color:var(--coral)}
   .flow-ed-hint{font-size:12px;color:var(--sub);margin:2px 0 8px}
@@ -2151,9 +2155,17 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 
       <!-- 놀이 흐름 도식 (선택) -->
       <div class="sec">
-        <div class="sec-label"><svg class="sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.7 7.2 10.6 16"/><path d="M17.3 7.2 13.4 16"/></svg><span class="sl-t">놀이 흐름</span> <span class="hint" style="color:#b0a29a">선택</span> <span class="help-wrap"><button type="button" class="help-btn" onclick="toggleHelp(this)" aria-label="놀이 흐름 도움말">?</button><span class="help-pop">놀이의 흐름을 <b>도식(그림)</b>으로 보여줘요. 도식 모양을 고르고 <b>‘＋ 내 놀이 추가’</b>로 점을 하나씩 넣은 뒤 제목을 적어요.<br><br>각 점에는 <b><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> 사진</b>(지금 이 글에 올린 사진)을 넣거나, <b><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg> 다른 글</b>(내가 올린 다른 놀이글)을 연결할 수 있어요. 글과 연결한 점을 누르면 그 글로 바로 이동해요. (선택 사항이에요.)</span></span></div>
-        <div class="flow-types" id="flowTypes"></div>
-        <div id="flowEditor" style="display:none"></div>
+        <div class="sec-label"><svg class="sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M6.7 7.2 10.6 16"/><path d="M17.3 7.2 13.4 16"/></svg><span class="sl-t">놀이 흐름</span> <span class="hint" style="color:#b0a29a">선택</span> <span class="help-wrap"><button type="button" class="help-btn" onclick="toggleHelp(this)" aria-label="놀이 흐름 도움말">?</button><span class="help-pop">놀이의 흐름을 <b>도식(그림)</b>으로 보여줘요. 두 가지를 따로 만들 수 있고, 하나만 써도 돼요.<br><br><b>① 이 글 안의 흐름</b>: 이 글에 올린 사진으로 놀이 순서를 보여줘요.<br><b>② 다른 놀이글과 잇는 흐름</b>: 내가 올린 다른 놀이글을 연결해요. 점을 누르면 그 글로 이동해요.<br><br>둘 다 만들면 ①은 글 맨 위에, ②는 글 맨 아래(댓글 위)에 보여요. (선택 사항이에요.)</span></span></div>
+        <div class="flow-two-block">
+          <div class="flow-two-h"><b>① 이 글 안의 흐름</b><span>이 글에 올린 사진으로 놀이 순서를 보여줘요</span></div>
+          <div class="flow-types" id="pflowTypes"></div>
+          <div id="pflowEditor" style="display:none"></div>
+        </div>
+        <div class="flow-two-block">
+          <div class="flow-two-h"><b>② 다른 놀이글과 잇는 흐름</b><span>이 글의 앞뒤로 이어지는 놀이를 연결해요</span></div>
+          <div class="flow-types" id="flowTypes"></div>
+          <div id="flowEditor" style="display:none"></div>
+        </div>
       </div>
 
       <!-- 전체 글 (자유 서술) -->
@@ -3748,6 +3760,7 @@ function renderPostPage(p){
     ${refsHTML(p)}
     <div id="commBacklinks"></div>
     ${productsHTML(p)}
+    ${postFlowCardHTML(p,'bottom')}
     <div class="pd-sec cmt-sec">
       <div id="cmtList"></div>
       <div class="cmt-input"><div class="av sm" style="${avStyle(myAv())}">${avInner(myAv())}</div>
@@ -3934,6 +3947,7 @@ function editStateSignature(){
       att:(attachments||[]).map(a=>a.url||''),
       refs:(postRefs||[]),
       flow:_flow,
+      pflow:_pflow,
       imgs:(_editImages||[]).map(im=>({i:im.img,d:im.desc||'',s:im.spots||[]}))
     });
   }catch(e){ return null; }
@@ -4043,13 +4057,13 @@ async function openEdit(){
   _postPriv=!!p.priv; { const pc=$('#postPrivChk'); if(pc)pc.checked=_postPriv; }   // '나만 보기' 상태 불러오기
   attachments=(p.attachments||[]).map(a=>({name:a.name,size:a.size,url:a.url}));
   postRefs=(p.refs||[]).map(r=>({...r}));
-  _flow=parseFlow(p.desc||'').flow||{type:'',nodes:[]};
+  loadFlowsForEdit(p.desc||'');
   _flowHost=null; _flowHostBaseline='';
   // 이 글에 자체 흐름이 없고, 다른 글이 이 글을 흐름으로 연결했다면 → 그 원글의 흐름을 여기서 수정
   if(!(_flow.type && (_flow.nodes||[]).length)){
     const meRef=postRefId(p);
     const owner=allPosts().find(q=>q!==p && (function(){ const f=parseFlow(q.desc||'').flow; return f&&f.type&&(f.nodes||[]).some(n=>n.refId===meRef); })());
-    if(owner){ _flowHost=owner; _flow=parseFlow(owner.desc||'').flow; _flowHostBaseline=(function(){ const s='\n⟦flow⟧'+JSON.stringify({type:_flow.type,nodes:(_flow.nodes||[]).map(n=>({title:String(n.title||'').trim(),refId:n.refId||'',db:!!n.db,postId:n.postId||null,self:!!n.self})).filter(n=>n.title||n.refId)})+'⟦/flow⟧'; return s; })(); }
+    if(owner){ _flowHost=owner; _flow=parseFlow(owner.desc||'').flow; _flowHostBaseline=hostFlowSig(); }
   }
   _bodyTagSet=new Set();
   renderAge();renderNuri();renderCat();renderTags();renderAttachList();renderRefList();
@@ -6988,12 +7002,15 @@ function addFiles(fileList){
   markDirty();
   toast(files.length>1?`사진 ${files.length}장을 불러오는 중이에요…`:'사진을 불러오는 중이에요…');
   $('#drop').style.display='none';$('#photoTop').style.display='block';
-  files.forEach(file=>{
+  // 여러 장을 한꺼번에 올려도 '고른 순서' 그대로 들어가게: 먼저 불러와진 사진이 앞질러 들어가지 않도록 차례를 지킴
+  const slots=new Array(files.length); let next=0;
+  const flush=()=>{ while(next<files.length && slots[next]!==undefined){ const im=slots[next++]; if(!im) continue;   // 못 읽은 사진은 건너뜀
+    const ph={img:im,boxes:[],spots:[],desc:'',mosaicOn:true,addSpotMode:false,drag:null};
+    photos.push(ph);buildPhotoCard(ph); } };
+  files.forEach((file,i)=>{
     const r=new FileReader();
-    r.onload=()=>{const im=new Image();im.onload=()=>{
-      const ph={img:im,boxes:[],spots:[],desc:'',mosaicOn:true,addSpotMode:false,drag:null};
-      photos.push(ph);buildPhotoCard(ph);
-    };im.src=r.result;};
+    r.onload=()=>{const im=new Image();im.onload=()=>{ slots[i]=im; flush(); }; im.onerror=()=>{ slots[i]=null; flush(); }; im.src=r.result;};
+    r.onerror=()=>{ slots[i]=null; flush(); };
     r.readAsDataURL(file);
   });
 }
@@ -8229,7 +8246,8 @@ function tripTableHTML(desc){
 }
 /* ===== 놀이 흐름 도식 (선택) — 노드=놀이모아 글, 누르면 그 글로 이동 ===== */
 const FLOW_TYPES=[{key:'curve',label:'곡선 흐름',ic:'〰️'},{key:'radial',label:'방사형',ic:'✳️'}];
-let _flow={type:'',nodes:[]};   // {type:'curve'|'radial'|'arrow', nodes:[{refId,db,postId,title,self}]}
+let _flow={type:'',nodes:[]};   // ② 다른 놀이글과 잇는 흐름 {type:'curve'|'radial'|'arrow', nodes:[{refId,db,postId,title,self}]}
+let _pflow={type:'',nodes:[]};  // ① 이 글 안의 흐름 {type, nodes:[{title,photoIdx,partIdx}]} — 이 글에 올린 사진으로 만든 순서
 let _flowHost=null;             // 다른 글의 흐름을 수정 중이면 그 원글(host). null이면 지금 글이 흐름 주인
 let _flowHostBaseline='';       // 원글 흐름의 원래 내용(바뀌었을 때만 저장)
 function _flowTrunc(t,n){ t=String(t||''); return [...t].length>n ? [...t].slice(0,n).join('')+'…' : t; }
@@ -8255,40 +8273,68 @@ const FOLDER_ICO='<svg class="folder-ico" viewBox="0 0 24 24" fill="none" stroke
 const LINK_ICO='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 const LINK_ICO_RIC='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
 function _escJs(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
-function renderFlowTypes(){
-  const box=$('#flowTypes'); if(!box)return; box.innerHTML='';
-  const mk=(key,label)=>{ const b=document.createElement('button'); b.type='button'; b.className='flow-type-chip'+(_flow.type===key?' on':''); b.textContent=label;
-    b.onclick=()=>{ _flow.type=(key===''?'':key); if(!_flow.nodes)_flow.nodes=[]; if(_flow.type) ensureSelfNode(); renderFlowTypes(); renderFlowEditor(); markDirty&&markDirty(); }; return b; };
+/* 글 하나에 흐름이 두 가지: 'p' = 이 글 안의 흐름(_pflow · 이 글 사진으로 만든 순서), 'x' = 다른 놀이글과 잇는 흐름(_flow) */
+const _FLOW_UI={ p:{types:'pflowTypes',ed:'pflowEditor',pv:'pflowPreview',add:'pflowAddBtn'}, x:{types:'flowTypes',ed:'flowEditor',pv:'flowPreview',add:'flowAddBtn'} };
+function _fl(k){ return k==='p'?_pflow:_flow; }
+function renderFlowTypes(k){
+  if(!k){ renderFlowTypes('p'); renderFlowTypes('x'); return; }
+  const F=_fl(k), box=$('#'+_FLOW_UI[k].types); if(!box)return; box.innerHTML='';
+  const mk=(key,label)=>{ const b=document.createElement('button'); b.type='button'; b.className='flow-type-chip'+(F.type===key?' on':''); b.textContent=label;
+    b.onclick=()=>{ F.type=(key===''?'':key); if(!F.nodes)F.nodes=[];
+      if(F.type){ if(k==='x') ensureSelfNode(); else seedPhotoNodes(); }
+      renderFlowTypes(k); renderFlowEditor(k); markDirty&&markDirty(); }; return b; };
   box.appendChild(mk('','없음'));
   FLOW_TYPES.forEach(t=>box.appendChild(mk(t.key,t.label)));
 }
+/* ① 이 글 안의 흐름을 처음 켜면, 이 글에 올린 사진마다 점을 하나씩 미리 만들어 줌 (이름만 적으면 됨) */
+function seedPhotoNodes(){ if(!_pflow.type) return; _pflow.nodes=_pflow.nodes||[]; if(_pflow.nodes.length) return;
+  curFlowPhotos().filter(ph=>ph.src).forEach(ph=>_pflow.nodes.push({title:'', photoIdx:ph.idx})); }
 /* 지금 쓰고 있는 글(=본문)을 나타내는 '이 글' 점을 흐름에 기본으로 하나 넣어줌 */
 function ensureSelfNode(){ if(!_flow.type||_flowHost)return; _flow.nodes=_flow.nodes||[]; if(!_flow.nodes.some(n=>n.self)){ _flow.nodes.unshift({title:(($('#pTitle')||{}).value||'').trim(), refId:'', db:false, postId:null, self:true}); } }
 /* '이 글' 점의 제목은 실제 글 제목과 항상 같게 맞춰줌 (단, 다른 글의 흐름을 수정 중일 땐 원글 제목 유지) */
 function syncSelfTitles(){ if(_flowHost) return; const t=(($('#pTitle')||{}).value||'').trim(); (_flow.nodes||[]).forEach(n=>{ if(n.self) n.title=t; }); }
-function refreshFlowPreview(){ const pv=$('#flowPreview'); if(!pv)return;
-  const opts={ photoOf:(n)=> (n&&n.photoIdx!=null) ? curFlowPhotoSrc(n.photoIdx, n.partIdx) : (_flowHost?folderPhotoOf(n,_flowHost):'') };
-  if(_flowHost){ opts.host=_flowHost; opts.curRefId=(_editPost?postRefId(_editPost):''); }
-  pv.innerHTML=flowDiagramFromData(_flow.type,_flow.nodes,false,opts)||'<div class="flow-empty">점을 1개 이상 추가하면 도식이 보여요.</div>'; }
-function addFlowNode(){ _flow.nodes=_flow.nodes||[]; _flow.nodes.push({title:'', refId:'', db:false, postId:null, self:false}); renderFlowEditor(); markDirty&&markDirty(); }
+function refreshFlowPreview(k){
+  if(!k){ refreshFlowPreview('p'); refreshFlowPreview('x'); return; }
+  const F=_fl(k), pv=$('#'+_FLOW_UI[k].pv); if(!pv)return;
+  const opts={ photoOf:(n)=> (n&&n.photoIdx!=null) ? curFlowPhotoSrc(n.photoIdx, n.partIdx) : ((k==='x'&&_flowHost)?folderPhotoOf(n,_flowHost):'') };
+  if(k==='x' && _flowHost){ opts.host=_flowHost; opts.curRefId=(_editPost?postRefId(_editPost):''); }
+  if(k==='p') opts.big=true;   // 사진 흐름은 미리보기에서도 사진이 보이게 크게
+  pv.innerHTML=flowDiagramFromData(F.type,F.nodes,false,opts)||'<div class="flow-empty">점을 1개 이상 추가하면 도식이 보여요.</div>'; }
+function addFlowNode(k){ k=k||'x'; const F=_fl(k); F.nodes=F.nodes||[];
+  F.nodes.push(k==='p' ? {title:''} : {title:'', refId:'', db:false, postId:null, self:false});
+  renderFlowEditor(k); markDirty&&markDirty(); }
 /* 글 제목을 고치면 '이 글' 점 제목·미리보기도 실시간으로 따라오게 */
-function hookFlowTitleSync(){ const pt=$('#pTitle'); if(pt && !pt._flowHook){ pt._flowHook=1; pt.addEventListener('input',()=>{ if(_flow&&_flow.type&&!_flowHost){ syncSelfTitles(); const s=document.querySelector('#flowEditor .fnr-title.self'); if(s)s.textContent=(pt.value||'').trim()||'(이 글 · 제목을 적어주세요)'; refreshFlowPreview(); } }); } }
-function renderFlowEditor(){
-  const box=$('#flowEditor'); if(!box)return;
-  if(!_flow.type){ box.style.display='none'; box.innerHTML=''; return; }
+function hookFlowTitleSync(){ const pt=$('#pTitle'); if(pt && !pt._flowHook){ pt._flowHook=1; pt.addEventListener('input',()=>{ if(_flow&&_flow.type&&!_flowHost){ syncSelfTitles(); const s=document.querySelector('#flowEditor .fnr-title.self'); if(s)s.textContent=(pt.value||'').trim()||'(이 글 · 제목을 적어주세요)'; refreshFlowPreview('x'); } }); } }
+function renderFlowEditor(k){
+  if(!k){ renderFlowEditor('p'); renderFlowEditor('x'); return; }
+  const F=_fl(k), U=_FLOW_UI[k], box=$('#'+U.ed); if(!box)return;
+  if(!F.type){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='block';
-  syncSelfTitles();
-  const meRef = _flowHost && _editPost ? postRefId(_editPost) : null;
-  const rows=(_flow.nodes||[]).map((n,i)=>{
+  if(k==='x') syncSelfTitles();
+  const meRef = (k==='x' && _flowHost && _editPost) ? postRefId(_editPost) : null;
+  const last=(F.nodes||[]).length-1;
+  const moveBtns=(i)=>`<button type="button" class="fnr-up" data-i="${i}" ${i===0?'disabled':''}>▲</button>
+        <button type="button" class="fnr-down" data-i="${i}" ${i===last?'disabled':''}>▼</button>`;
+  const rows=(F.nodes||[]).map((n,i)=>{
     const hasPhoto = n.photoIdx!=null;
+    const camBtn=`<button type="button" class="fnr-photo${hasPhoto?' on':''}" data-i="${i}" title="이 글에 올린 사진을 점에 넣기">${FNR_CAM}</button>`;
+    if(k==='p'){   // ① 이 글 안의 흐름: 이름 + 사진
+      return `<div class="flow-node-row">
+        <span class="fnr-no">${i+1}</span>
+        <input class="fnr-in" data-i="${i}" value="${esc(n.title||'')}" placeholder="점 이름 (예: 물감 탐색)">
+        ${camBtn}
+        ${moveBtns(i)}
+        <button type="button" class="fnr-del" data-i="${i}">✕</button>
+      </div>`;
+    }
+    // ② 다른 놀이글과 잇는 흐름: 이름 + 글 연결 (사진 버튼은 예전에 사진을 넣어 둔 점에만 남겨 둠)
     if(n.self){
       return `<div class="flow-node-row self">
         <span class="fnr-no self">✎</span>
         <span class="fnr-title self">${esc(n.title||'(이 글 · 제목을 적어주세요)')}</span>
         <span class="fnr-selfbadge">${_flowHost?'원글':'이 글'}</span>
-        <button type="button" class="fnr-photo${hasPhoto?' on':''}" data-i="${i}" title="이 글에 올린 사진을 점에 넣기">${FNR_CAM}</button>
-        <button type="button" class="fnr-up" data-i="${i}" ${i===0?'disabled':''}>▲</button>
-        <button type="button" class="fnr-down" data-i="${i}" ${i===(_flow.nodes.length-1)?'disabled':''}>▼</button>
+        ${hasPhoto?camBtn:''}
+        ${moveBtns(i)}
         <button type="button" class="fnr-del" data-i="${i}" title="흐름에서 빼기">✕</button>
       </div>`;
     }
@@ -8296,30 +8342,32 @@ function renderFlowEditor(){
     const isMe = meRef && n.refId===meRef;   // 다른 글의 흐름을 수정 중일 때, 지금 보고 있는 글
     return `<div class="flow-node-row${isMe?' self':''}">
       <span class="fnr-no${isMe?' self':''}">${i+1}</span>
-      <input class="fnr-in" data-i="${i}" value="${esc(n.title||'')}" placeholder="점 이름 (예: 물감 탐색)">
+      <input class="fnr-in" data-i="${i}" value="${esc(n.title||'')}" placeholder="놀이 이름 (연결하면 자동으로 들어가요)">
       ${isMe?'<span class="fnr-selfbadge">지금 이 글</span>':''}
-      <button type="button" class="fnr-photo${hasPhoto?' on':''}" data-i="${i}" title="이 글에 올린 사진을 점에 넣기">${FNR_CAM}</button>
+      ${hasPhoto?camBtn:''}
       <button type="button" class="fnr-link${linked?' on':''}" data-i="${i}" title="${linked?'연결된 놀이글 바꾸기':'이 점에 내가 쓴 다른 놀이글 연결'}">${ICO_LINK}</button>
-      <button type="button" class="fnr-up" data-i="${i}" ${i===0?'disabled':''}>▲</button>
-      <button type="button" class="fnr-down" data-i="${i}" ${i===(_flow.nodes.length-1)?'disabled':''}>▼</button>
+      ${moveBtns(i)}
       <button type="button" class="fnr-del" data-i="${i}">✕</button>
     </div>`;
   }).join('');
-  const hostBanner = _flowHost ? `<div class="flow-host-banner">✎ 이 놀이흐름은 '<b>${esc((_flowHost.title||'놀이').replace(/^#/,''))}</b>' 글에 있어요. 여기서 고치면 <b>연결된 모든 글</b>에 함께 반영돼요.</div>` : '';
-  const hint = _flow.type==='radial' ? '첫 번째 점이 <b>가운데</b>, 나머지가 주변에 배치돼요.' : '점을 추가한 순서대로 이어져요.';
-  box.innerHTML=`${hostBanner}<div class="flow-ed-hint">${hint}<br>점 이름을 자유롭게 적고, <b>${FNR_CAM} 사진</b>을 누르면 <b>이 글에 올린 사진</b>을 점에 넣을 수 있어요. (다른 놀이글과 잇고 싶으면 <b>${ICO_LINK} 연결</b>)</div>
+  const hostBanner = (k==='x' && _flowHost) ? `<div class="flow-host-banner">✎ 이 놀이흐름은 '<b>${esc((_flowHost.title||'놀이').replace(/^#/,''))}</b>' 글에 있어요. 여기서 고치면 <b>연결된 모든 글</b>에 함께 반영돼요.</div>` : '';
+  const order = F.type==='radial' ? '첫 번째 점이 <b>가운데</b>, 나머지가 주변에 배치돼요.' : '점을 추가한 순서대로 이어져요.';
+  const hint = k==='p'
+    ? `${order}<br>점 이름을 적고 <b>${FNR_CAM} 사진</b>을 누르면 <b>이 글에 올린 사진</b>을 점에 넣을 수 있어요.`
+    : `${order}<br><b>${ICO_LINK} 연결</b>을 눌러 <b>내가 쓴 다른 놀이글</b>을 이어요. 글에서 점을 누르면 그 놀이로 이동해요.`;
+  box.innerHTML=`${hostBanner}<div class="flow-ed-hint">${hint}</div>
     <div class="flow-node-list">${rows||'<div class="flow-empty">아직 점이 없어요. 아래에서 추가해요.</div>'}</div>
-    <button type="button" class="fa-btn" id="flowAddBtn">＋ 내 놀이 추가</button>
-    <div class="flow-preview-wrap"><div class="flow-preview-label">미리보기</div><div id="flowPreview" class="flow-preview"></div></div>`;
-  box.querySelectorAll('.fnr-in').forEach(inp=>{ inp.oninput=()=>{ const nd=_flow.nodes[+inp.dataset.i]; if(nd){ nd.title=inp.value; nd.autoTitle=false; } refreshFlowPreview(); markDirty&&markDirty(); }; });
-  box.querySelectorAll('.fnr-photo').forEach(b=>b.onclick=()=>openFlowPhotoPick(+b.dataset.i));
+    <button type="button" class="fa-btn" id="${U.add}">${k==='p'?'＋ 점 추가':'＋ 내 놀이 추가'}</button>
+    <div class="flow-preview-wrap"><div class="flow-preview-label">미리보기</div><div id="${U.pv}" class="flow-preview"></div></div>`;
+  box.querySelectorAll('.fnr-in').forEach(inp=>{ inp.oninput=()=>{ const nd=F.nodes[+inp.dataset.i]; if(nd){ nd.title=inp.value; nd.autoTitle=false; } refreshFlowPreview(k); markDirty&&markDirty(); }; });
+  box.querySelectorAll('.fnr-photo').forEach(b=>b.onclick=()=>openFlowPhotoPick(+b.dataset.i,k));
   box.querySelectorAll('.fnr-link').forEach(b=>b.onclick=()=>openFlowLink(+b.dataset.i));
-  box.querySelectorAll('.fnr-del').forEach(b=>b.onclick=()=>{ _flow.nodes.splice(+b.dataset.i,1); renderFlowEditor(); markDirty&&markDirty(); });
-  box.querySelectorAll('.fnr-up').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; if(i>0){ const a=_flow.nodes; [a[i-1],a[i]]=[a[i],a[i-1]]; renderFlowEditor(); markDirty&&markDirty(); } });
-  box.querySelectorAll('.fnr-down').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; const a=_flow.nodes; if(i<a.length-1){ [a[i+1],a[i]]=[a[i],a[i+1]]; renderFlowEditor(); markDirty&&markDirty(); } });
-  const ab=$('#flowAddBtn'); if(ab)ab.onclick=addFlowNode;
-  hookFlowTitleSync();
-  refreshFlowPreview();
+  box.querySelectorAll('.fnr-del').forEach(b=>b.onclick=()=>{ F.nodes.splice(+b.dataset.i,1); renderFlowEditor(k); markDirty&&markDirty(); });
+  box.querySelectorAll('.fnr-up').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; if(i>0){ const a=F.nodes; [a[i-1],a[i]]=[a[i],a[i-1]]; renderFlowEditor(k); markDirty&&markDirty(); } });
+  box.querySelectorAll('.fnr-down').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; const a=F.nodes; if(i<a.length-1){ [a[i+1],a[i]]=[a[i],a[i+1]]; renderFlowEditor(k); markDirty&&markDirty(); } });
+  const ab=$('#'+U.add); if(ab)ab.onclick=()=>addFlowNode(k);
+  if(k==='x') hookFlowTitleSync();
+  refreshFlowPreview(k);
 }
 /* 점 하나에 '내 놀이글' 연결 (나중에 올린 글도 연결 가능) */
 function openFlowLink(i){
@@ -8331,7 +8379,7 @@ function openFlowLink(i){
     // 제목: 비어있거나 '자동으로 넣었던' 제목이면 → 방금 고른 글 제목으로 맞춤(엉뚱한 옛 제목이 남지 않게).
     //       사용자가 직접 쓴 제목이면 그대로 둠.
     if(!String(node.title||'').trim() || node.autoTitle){ node.title=(p.title||'놀이').replace(/^#/,''); node.autoTitle=true; }
-    renderFlowEditor(); markDirty&&markDirty();
+    renderFlowEditor('x'); markDirty&&markDirty();
   }, true);   // true = 내가 올린 글만 목록에 표시
 }
 /* 콜라주 조각 하나 → 이미지 소스 (업로드 중이면 조각 객체, 수정 중이면 이미 URL) */
@@ -8357,8 +8405,8 @@ function curFlowPhotoSrc(idx, partIdx){ if(idx==null)return'';
   if(partIdx!=null){ const pp=(f.parts||[]).find(x=>x.partIdx===partIdx); return pp?pp.src:f.src; }
   return f.src; }
 /* 점 하나에 '이 글에 올린 사진' 넣기 (사진을 고르면 점 대신 그 사진이 보임) */
-function openFlowPhotoPick(i){
-  const node=_flow.nodes[i]; if(!node)return;
+function openFlowPhotoPick(i,k){
+  k=k||'x'; const node=_fl(k).nodes[i]; if(!node)return;
   const list=curFlowPhotos().filter(p=>p.src);
   if(!list.length){ toast('먼저 1단계에서 사진을 올려주세요'); return; }
   const old=document.getElementById('flowPhotoOv'); if(old)old.remove();
@@ -8385,35 +8433,70 @@ function openFlowPhotoPick(i){
   ov.querySelectorAll('.flow-pick').forEach(b=>b.onclick=()=>{
     const v=b.dataset.idx, pv=b.dataset.part;
     if(v===''){ delete node.photoIdx; delete node.partIdx; }
-    else { node.photoIdx=+v; node.refId=''; node.db=false; node.postId=null;   // 사진 넣기 ↔ 다른 글 연결은 둘 중 하나
+    else { node.photoIdx=+v; if(k==='x'){ node.refId=''; node.db=false; node.postId=null; }   // 사진 넣기 ↔ 다른 글 연결은 둘 중 하나
       if(pv==='' || pv==null) delete node.partIdx; else node.partIdx=+pv; }
-    close(); renderFlowEditor(); markDirty&&markDirty();
+    close(); renderFlowEditor(k); markDirty&&markDirty();
   });
 }
-function buildFlowTagStr(){
-  if(!_flow.type) return '';
+/* 저장 형식: 태그 하나에 두 흐름을 함께 담음
+   ⟦flow⟧{type,nodes(=② 다른 놀이글과 잇는 흐름), photo:{type,nodes}(=① 이 글 안의 흐름)}⟦/flow⟧
+   (예전 글은 photo가 없고 type/nodes만 있음 → 그대로 읽힘) */
+function _linkFlowOut(){
+  if(!_flow.type) return null;
   syncSelfTitles();
   const nodes=(_flow.nodes||[]).map(n=>{ const o={title:String(n.title||'').trim(), refId:n.refId||'', db:!!n.db, postId:n.postId||null, self:!!n.self, autoTitle:!!n.autoTitle}; if(n.photoIdx!=null)o.photoIdx=n.photoIdx; if(n.partIdx!=null)o.partIdx=n.partIdx; return o; }).filter(n=>n.title||n.refId||n.photoIdx!=null);
-  if(!nodes.length) return '';
-  return `\n⟦flow⟧${JSON.stringify({type:_flow.type,nodes})}⟦/flow⟧`;
+  return nodes.length ? {type:_flow.type,nodes} : null;
 }
-// 다른 글(원글)의 흐름을 수정 중이면 내 본문엔 안 넣음 → 원글에 따로 저장(saveFlowToHost)
-function buildFlowTag(){ return _flowHost ? '' : buildFlowTagStr(); }
-/* 수정한 흐름을 원글(host)에 저장. 바뀐 게 없으면 아무것도 안 함 */
+function _photoFlowOut(){
+  if(!_pflow.type) return null;
+  const nodes=(_pflow.nodes||[]).map(n=>{ const o={title:String(n.title||'').trim()}; if(n.photoIdx!=null)o.photoIdx=n.photoIdx; if(n.partIdx!=null)o.partIdx=n.partIdx; return o; }).filter(n=>n.title||n.photoIdx!=null);
+  return nodes.length ? {type:_pflow.type,nodes} : null;
+}
+function flowTagFrom(link, photo){
+  if(!link && !photo) return '';
+  const o={type:link?link.type:'', nodes:link?link.nodes:[]};
+  if(photo) o.photo=photo;
+  return `\n⟦flow⟧${JSON.stringify(o)}⟦/flow⟧`;
+}
+// 다른 글(원글)의 흐름을 수정 중이면 ②는 내 본문에 안 넣음 → 원글에 따로 저장(saveFlowToHost). ①(이 글 사진)은 항상 내 글에 저장
+function buildFlowTag(){ return flowTagFrom(_flowHost?null:_linkFlowOut(), _photoFlowOut()); }
+function hostFlowSig(){ return JSON.stringify(_linkFlowOut()); }   // 원글 흐름이 바뀌었는지 비교용
+/* 수정한 흐름(②)을 원글(host)에 저장. 바뀐 게 없으면 아무것도 안 함. 원글의 ①(사진 흐름)은 그대로 둠 */
 async function saveFlowToHost(host){
   if(!host) return;
-  const tag=buildFlowTagStr();
-  if(tag===_flowHostBaseline) return;   // 흐름이 그대로면 원글 안 건드림
+  if(hostFlowSig()===_flowHostBaseline) return;   // 흐름이 그대로면 원글 안 건드림
+  const raw=parseFlowRaw(host.desc)||{};
+  const hostPhoto=(raw.photo&&raw.photo.type&&Array.isArray(raw.photo.nodes)&&raw.photo.nodes.length)?raw.photo:null;
   const base=String(host.desc||'').replace(/\s*⟦flow⟧[\s\S]*?⟦\/flow⟧/,'');
-  const newDesc = tag ? (base + tag) : base;
+  const newDesc = base + flowTagFrom(_linkFlowOut(), hostPhoto);
   host.desc=newDesc;
   if(host.db && SB){ try{ await SB.from('posts').update({description:newDesc}).eq('id',host.id); }catch(e){ try{toast('흐름 저장 실패: '+(e.message||e));}catch(_){} } }
 }
-function parseFlow(desc){
+function parseFlowRaw(desc){
   const m=String(desc||'').match(/⟦flow⟧([\s\S]*?)⟦\/flow⟧/);
-  if(!m) return {flow:{type:'',nodes:[]}};
-  try{ const f=JSON.parse(m[1]); if(f&&f.type&&Array.isArray(f.nodes)) return {flow:{type:f.type,nodes:f.nodes}}; }catch(e){}
+  if(!m) return null;
+  try{ const f=JSON.parse(m[1]); return (f&&typeof f==='object')?f:null; }catch(e){ return null; }
+}
+/* ② 다른 놀이글과 잇는 흐름(예전 글은 글의 흐름 전체). 폴더·연결 찾기 등 기존 코드가 쓰는 형태 그대로 */
+function parseFlow(desc){
+  const f=parseFlowRaw(desc);
+  if(f&&f.type&&Array.isArray(f.nodes)) return {flow:{type:f.type,nodes:f.nodes}};
   return {flow:{type:'',nodes:[]}};
+}
+/* 글의 두 흐름을 나눠서 돌려줌: {photo, link} (없으면 null).
+   예전 글 중 '이 글 사진으로만' 만든 흐름은 ①(photo)로 봄 */
+function postFlows(desc){
+  const f=parseFlowRaw(desc)||{};
+  let photo=(f.photo&&f.photo.type&&Array.isArray(f.photo.nodes)&&f.photo.nodes.length)?{type:f.photo.type,nodes:f.photo.nodes}:null;
+  let link=(f.type&&Array.isArray(f.nodes)&&f.nodes.length)?{type:f.type,nodes:f.nodes}:null;
+  if(link && !photo && isPhotoOnlyFlow(link)){ photo=link; link=null; }
+  return {photo, link};
+}
+/* 편집기에 불러오기 (글 수정·임시저장 이어쓰기) */
+function loadFlowsForEdit(desc){
+  const pf=postFlows(desc);
+  _flow = pf.link ? {type:pf.link.type, nodes:pf.link.nodes.map(n=>({...n}))} : {type:'',nodes:[]};
+  _pflow = pf.photo ? {type:pf.photo.type, nodes:pf.photo.nodes.map(n=>{ const o={title:n.title||''}; if(n.photoIdx!=null)o.photoIdx=n.photoIdx; if(n.partIdx!=null)o.partIdx=n.partIdx; return o; })} : {type:'',nodes:[]};
 }
 /* 저장된 desc → 도식 HTML (글 상세에서 본문 위에 표시) */
 function flowDiagramHTML(desc){ const {flow}=parseFlow(desc); return flowDiagramFromData(flow.type,flow.nodes,true); }
@@ -8429,26 +8512,36 @@ function flowNavHint(flow, host, curRefId){
   });
   return hasNav ? ' <span class="hint" style="font-weight:500">· 사진을 누르면 해당 놀이로 이동해요</span>' : '';
 }
-function postFlowCardHTML(post){
-  if(!post) return '';
-  let host=post, flow=parseFlow(post.desc||'').flow;
-  if(!(flow&&flow.type&&(flow.nodes||[]).length)){
+/* 이 글에 보여줄 흐름: photo=① 이 글 안의 흐름, link=② 이어지는 놀이(이 글이 만든 것, 없으면 이 글을 연결해 둔 다른 글의 흐름) */
+function postFlowInfo(post){
+  const own=postFlows(post.desc||'');
+  let link = own.link ? {flow:own.link, host:post} : null;
+  if(!link){
     const meRef=postRefId(post);
     const owner=allPosts().find(p=>{ const f=parseFlow(p.desc||'').flow; return f&&f.type&&(f.nodes||[]).some(n=>n.refId===meRef); });
-    if(owner){ host=owner; flow=parseFlow(owner.desc||'').flow; } else { return ''; }
+    if(owner) link={flow:parseFlow(owner.desc||'').flow, host:owner};
   }
+  return {photo: own.photo?{flow:own.photo, host:post}:null, link};
+}
+/* where: 'top'(글 맨 위) / 'bottom'(글 맨 아래·댓글 위).
+   둘 다 있으면 위=이 놀이의 흐름, 아래=이어지는 놀이. 하나만 있으면 지금처럼 위에 '놀이 흐름' 하나 */
+function postFlowCardHTML(post, where){
+  if(!post) return '';
+  const I=postFlowInfo(post), both=!!(I.photo&&I.link);
+  let kind;
+  if(where==='bottom'){ if(!both) return ''; kind='link'; }
+  else kind = I.photo ? 'photo' : (I.link ? 'link' : '');
+  if(!kind) return '';
+  const {flow,host}=I[kind];
   const dia=flowDiagramFromData(flow.type, flow.nodes, true, {big:true, host, curRefId:postRefId(post)});
-  return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur()"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">놀이 흐름</span>${flowNavHint(flow, host, postRefId(post))}</div>${dia}</div>`:'';
+  const title = both ? (kind==='photo'?'이 놀이의 흐름':'이어지는 놀이') : '놀이 흐름';
+  return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(flow, host, postRefId(post))}</div>${dia}</div>`:'';
 }
 /* 놀이 흐름 크게 보기: 지금 보고 있는 글의 흐름을 큰 화면(가로 스크롤)으로 */
-function openFlowZoomCur(){
+function openFlowZoomCur(kind){
   const post=_currentPost; if(!post) return;
-  let host=post, flow=parseFlow(post.desc||'').flow;
-  if(!(flow&&flow.type&&(flow.nodes||[]).length)){
-    const meRef=postRefId(post);
-    const owner=allPosts().find(p=>{ const f=parseFlow(p.desc||'').flow; return f&&f.type&&(f.nodes||[]).some(n=>n.refId===meRef); });
-    if(owner){ host=owner; flow=parseFlow(owner.desc||'').flow; } else return;
-  }
+  const I=postFlowInfo(post), pick=I[kind] || I.photo || I.link; if(!pick) return;
+  const host=pick.host, flow=pick.flow;
   // 크게 보기 = 한 줄로 쭉 펼쳐서(줄바꿈 없이) 각 단계를 큼직하게 → 좌우로 넘겨서 보기 (웹·모바일 공통으로 확실히 커짐)
   const dia=flowDiagramFromData(flow.type, flow.nodes, true, {big:true, host, curRefId:postRefId(post), noWrap:true});
   const body=$('#flowZoomBody'); if(!body||!dia) return;
@@ -8673,7 +8766,7 @@ function openUpload(presetCat){
     const drafts=loadDrafts();
     if(drafts.length){ renderDraftList(drafts); open_('draftOverlay'); return; }
   }
-  if(!photos.length){ resetSel(); const pb=$('#pBody'); if(pb)pb.innerHTML=''; $('#pTitle').value=''; attachments=[]; renderAttachList(); postRefs=[]; renderRefList(); _flow={type:'',nodes:[]}; _flowHost=null; _bodyTagSet=new Set(); _editPost=null; _currentDraftId=null; _draftDirty=false; _uploadVideo=null; renderVideoBox(); _postPriv=false; { const pc=$('#postPrivChk'); if(pc)pc.checked=false; } _tripVals=null; { const _ts=$('#tripSec'); if(_ts){_ts.innerHTML='';_ts.style.display='none';} } }
+  if(!photos.length){ resetSel(); const pb=$('#pBody'); if(pb)pb.innerHTML=''; $('#pTitle').value=''; attachments=[]; renderAttachList(); postRefs=[]; renderRefList(); _flow={type:'',nodes:[]}; _pflow={type:'',nodes:[]}; _flowHost=null; _bodyTagSet=new Set(); _editPost=null; _currentDraftId=null; _draftDirty=false; _uploadVideo=null; renderVideoBox(); _postPriv=false; { const pc=$('#postPrivChk'); if(pc)pc.checked=false; } _tripVals=null; { const _ts=$('#tripSec'); if(_ts){_ts.innerHTML='';_ts.style.display='none';} } }
   if(_uploadPreset){ if(!photos.length) sel.cat=new Set(catLabelsToKeys([_uploadPreset])); _uploadPreset=null; }
   $('#uploadOverlay').classList.add('on');
 }
@@ -8886,7 +8979,7 @@ async function resumeDraft(id){
   sel.tags=[...(d.tags||[])];
   attachments=[]; renderAttachList();
   postRefs=(d.refs||[]).map(r=>({...r})); renderRefList();
-  _flow=parseFlow(d.body||'').flow||{type:'',nodes:[]}; renderFlowTypes(); renderFlowEditor();
+  loadFlowsForEdit(d.body||''); renderFlowTypes(); renderFlowEditor();
   _bodyTagSet=new Set();
   $('#pTitle').value=d.title||'';
   { const _pt=parseTrip(d.body||''); $('#pBody').innerHTML=marksToRich(_pt.body||''); _tripVals=_pt.trip?{cat:_pt.trip.cat, vals:Object.assign({}, _pt.trip.vals)}:null;
@@ -9366,7 +9459,7 @@ function resetUpload(){
   postRefs=[]; renderRefList();
   _editPost=null; setWriteMode(false);
   _tripVals=null; { const ts=$('#tripSec'); if(ts){ ts.style.display='none'; ts.innerHTML=''; } }  // 체험학습 정보 초기화
-  _flow={type:'',nodes:[]}; _flowHost=null; renderFlowTypes(); renderFlowEditor();
+  _flow={type:'',nodes:[]}; _pflow={type:'',nodes:[]}; _flowHost=null; renderFlowTypes(); renderFlowEditor();
   removeUploadVideo();   // 영상 초기화
   _currentDraftId=null; _draftDirty=false;   // 폼 상태만 초기화 (임시저장 자체는 지우지 않음)
 }
