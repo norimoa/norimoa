@@ -54,10 +54,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .brand .wordmark{height:42px;width:auto;display:block;margin-bottom:1px}
   .brand-mark{display:block;flex:0 0 auto;height:40px;width:auto;border-radius:0!important}   /* 로고 앞 블록 마크 (앱 아이콘과 같은 배치, 배경 없음) */
   .brand small{display:block;color:var(--sub);font-size:12px;font-weight:400;margin-top:1px}
-  .cat-btn{width:auto;background:var(--coral);color:#fff;border:none;border-radius:12px;
-    padding:11px 18px;font-size:14.5px;font-weight:700;display:inline-flex;align-items:center;gap:8px;
-    box-shadow:0 6px 16px rgba(134,115,107,.28)}
-  .cat-btn svg{flex:0 0 auto}
   .side-menu{margin-top:14px;display:flex;flex-direction:column;gap:2px}
   .side-menu a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;
     color:#55555c;font-size:14.5px}
@@ -868,11 +864,11 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .refpick-item.picked .rp-check{background:var(--coral);color:#fff}
   .about-link{display:block;text-align:center;color:var(--sub);font-size:12.5px;margin-top:14px;cursor:pointer;padding:8px}
   .about-link:hover{color:var(--coral-tx)}
-  .side-btn-row{display:flex;gap:8px;align-items:stretch}
-  .side-btn-row .cat-btn,.side-btn-row .about-btn{flex:1 1 0;width:auto;min-width:0;padding-left:10px;padding-right:10px;justify-content:center;margin:0}
-  .about-btn{background:var(--pink-bg);color:var(--coral-tx);border:1px solid #eec6c9;border-radius:12px;
-    padding:11px 10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
-  .about-btn:hover{background:#f3d3ce;border-color:#e6a9b0}
+  /* 웹 왼쪽 위 '놀이모아 소개' 버튼: 아래 '환경구성 모아보기' 버튼과 같은 너비·높이, 갈색 바탕에 흰 글씨 */
+  .side-btn-row{display:block}
+  .about-btn{display:block;box-sizing:border-box;width:calc(100% - 24px);height:35px;margin:0 auto;background:var(--coral);color:#fff;border:1px solid var(--coral);border-radius:11px;
+    padding:0 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;box-shadow:0 6px 16px rgba(134,115,107,.28)}
+  .about-btn:hover{background:var(--coral-2);border-color:var(--coral-2)}
   .ei-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .ei-btns .fa-btn{flex:1 1 auto}
   .ei-del-btn{color:#c0433f;border-color:#eec6c6}
@@ -1572,7 +1568,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div><img class="wordmark" alt="놀이모아"></div>
     </div>
     <div class="side-btn-row">
-      <button class="cat-btn" onclick="openCat()"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg> 카테고리</button>
       <button class="about-btn" onclick="nav('about')">놀이모아 소개</button>
     </div>
     <div class="side-cats" id="sideCats"></div>
