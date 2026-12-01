@@ -1071,7 +1071,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .ti-foot{margin-top:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub)}
   .ti-stars{color:#e8b33c;letter-spacing:1px;font-size:14px}
   .ti-stars i{color:#e4ddd8;font-style:normal}
-  .ti-author{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @media(max-width:520px){ .ti-thumb{flex-basis:92px;width:92px;height:92px} .ti-title{font-size:15.5px} .trip-tabs button{font-size:13.5px;padding:10px 4px} .trip-write-btn{padding:10px 15px;font-size:14px} .trip-head h1{font-size:22px} }
   .tsub-chip{border:1px solid #e7dcd6;background:#fff;color:#7a6a60;border-radius:16px;padding:6px 13px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
   .tsub-chip.on{background:var(--coral);border-color:var(--coral);color:#fff}
@@ -5628,8 +5627,8 @@ function renderTrip(){
   let list=tripPosts(_tpCat);
   if(_tpSub) list=list.filter(p=>tripSubMatch(p,_tpCat,_tpSub));
   if(q){ const qn=noSpace(q.toLowerCase());
-    list=list.filter(p=>{ const v=tripValsOf(p)||{}, a=authorOf(p);
-      return noSpace([p.title,String(p.desc||'').replace(/⟦[\s\S]*?⟧/g,' '),Object.values(v).join(' '),(a&&a.name)||''].join(' ').toLowerCase()).includes(qn); }); }
+    list=list.filter(p=>{ const v=tripValsOf(p)||{};
+      return noSpace([p.title,String(p.desc||'').replace(/⟦[\s\S]*?⟧/g,' '),Object.values(v).join(' ')].join(' ').toLowerCase()).includes(qn); }); }
   list=list.slice().sort((a,b)=>popScore(b)-popScore(a));
   window._tripList=list;
   // 지역(현장) / 종류(찾아오는) 고르기
@@ -5646,7 +5645,7 @@ function renderTrip(){
     return; }
   const short=(x,n)=>{ x=String(x||'').replace(/\s+/g,' ').trim(); return [...x].length>n?[...x].slice(0,n).join('')+'…':x; };
   box.innerHTML=list.map((p,i)=>{
-    const v=tripValsOf(p)||{}, a=authorOf(p)||{};
+    const v=tripValsOf(p)||{};
     const im=imagesOf(p).filter(x=>x&&x.img); const cv=im.find(x=>x.cover===true)||im[0];
     const thumb=cv?`<img src="${cv.thumb||cv.img}" alt="" loading="lazy" decoding="async">`
       :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
@@ -5660,7 +5659,7 @@ function renderTrip(){
         <div class="ti-title">${esc((p.title||'').replace(/^#/,''))}</div>
         ${tripBadgesHTML(p)}
         ${info?`<div class="ti-info">${info}</div>`:''}
-        <div class="ti-foot">${stars}<span class="ti-author">${esc(a.name||'')}</span></div>
+        ${stars?`<div class="ti-foot">${stars}</div>`:''}
       </div></div>`; }).join('');
 }
 function renderBrowseFeed(keep){
