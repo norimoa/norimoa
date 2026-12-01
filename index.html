@@ -869,6 +869,10 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .about-btn{display:block;box-sizing:border-box;width:calc(100% - 24px);height:35px;margin:0 auto;background:var(--coral);color:#fff;border:1px solid var(--coral);border-radius:11px;
     padding:0 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap;box-shadow:0 6px 16px rgba(134,115,107,.28)}
   .about-btn:hover{background:var(--coral-2);border-color:var(--coral-2)}
+  /* 관리자 전용 '카테고리 편집' (웹 사이드바) — 예전엔 '카테고리' 버튼으로 여는 창 안에 있었음 */
+  .side-cat-admin{display:block;box-sizing:border-box;width:calc(100% - 24px);height:35px;margin:8px auto 0;background:#efe7f7;color:#6b4bab;border:1px solid #ddccf0;border-radius:11px;padding:0 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;text-align:center;white-space:nowrap}
+  .side-cat-admin svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+  .side-cat-admin:hover{background:#e6daf3}
   .ei-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .ei-btns .fa-btn{flex:1 1 auto}
   .ei-del-btn{color:#c0433f;border-color:#eec6c6}
@@ -1569,6 +1573,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     </div>
     <div class="side-btn-row">
       <button class="about-btn" onclick="nav('about')">놀이모아 소개</button>
+      <button type="button" class="side-cat-admin" id="sideCatAdmin" onclick="openCatAdmin()" style="display:none"></button>
     </div>
     <div class="side-cats" id="sideCats"></div>
   </aside>
@@ -3377,6 +3382,7 @@ function applyAuthUI(){
   const box=$('#authBtns');if(box)box.innerHTML=authBtnsHTML();
   { const on=hasPasswordLogin(); ['pwChangeLink','pwChangeSep'].forEach(id=>{ const e=$('#'+id); if(e)e.style.display=on?'':'none'; }); }   // 비밀번호 변경: 이메일로 가입한 계정에만
   renderBrowseAuth();
+  updateSideCatAdmin();   // 로그인 상태가 바뀌면 관리자 버튼도 다시 판단
   renderProfile();
   applyGate();
 }
@@ -6445,7 +6451,14 @@ const GROUP_ICONS={
   '연령별':'<svg class="grp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="8" r="2.7"/><path d="M4 20c0-3 2-4.8 4.5-4.8S13 17 13 20"/><circle cx="16.7" cy="10" r="2"/><path d="M14.2 20c0-2.3 1.2-3.6 2.8-3.6S19.8 17.7 19.8 20"/></svg>'
 };
 function groupIco(grp){ return (grp&&GROUP_ICONS[grp.g]) || (grp&&grp.ic) || '📁'; }
+/* 웹 사이드바의 '카테고리 편집' 버튼: 관리자(또는 데모 미리보기)에게만 보임 */
+function updateSideCatAdmin(){
+  const b=$('#sideCatAdmin'); if(!b) return;
+  const on=canEditCats(); b.style.display=on?'block':'none';
+  if(on) b.innerHTML=`${ICO.edit} 카테고리 편집${isAdmin()?' (관리자)':' (미리보기)'}`;
+}
 function renderSideCats(){
+  updateSideCatAdmin();
   const box=$('#sideCats');if(!box)return;
   const d=catDrawer[sideSection];if(!d){box.innerHTML='';return;}
   box.innerHTML=d.groups.map((grp,gi)=>
