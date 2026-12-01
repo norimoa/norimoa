@@ -1504,21 +1504,21 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .cat-env-btn:hover{background:#fbe9ec}
   .cat-env-btn svg{width:18px;height:18px;vertical-align:-4px !important}
   .cat-env-btn.cat-files-btn{margin-top:-10px}
-  .cat-about-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 56px);margin:14px auto 6px;
-    border:1px solid var(--line);background:#faf6f3;color:var(--coral-tx);border-radius:12px;padding:13px 16px;
+  .cat-about-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 56px);margin:14px auto 20px;
+    border:1px solid var(--line);background:#faf6f3;color:var(--coral-tx);border-radius:12px;padding:9px 14px;
     font-size:14.5px;font-weight:700;cursor:pointer;text-align:center;white-space:nowrap}
   .cat-about-btn:hover{background:#f3ece7}
   @media(max-width:640px){
     .cat-env-btn{width:calc(100% - 16px);font-size:12.5px;padding:9px 6px}  /* 모바일: 한 줄에 들어가게 */
-    .cat-about-btn{width:calc(100% - 16px);font-size:13px;padding:12px 6px}
+    .cat-about-btn{width:calc(100% - 16px);font-size:13px;padding:9px 6px}
   }
   .side-env-btn{display:block;width:calc(100% - 24px);margin:0 auto 18px;border:1px solid #f3d3ce;background:#fff7f9;
     color:var(--coral-tx);border-radius:11px;padding:7px 12px;font-size:13px;font-weight:700;cursor:pointer;text-align:center}
   .side-env-btn svg{width:18px;height:18px;vertical-align:-4px !important}
   .side-env-btn:hover{background:#fbe9ec}
   .side-env-btn.side-files-btn{margin-top:-22px}   /* 환경구성 버튼 바로 밑에 붙이기(사이드바는 간격 14px 포함) */
-  .cat-draw-head{display:flex;align-items:center;justify-content:space-between;font-weight:700;font-size:18px;margin-bottom:20px}
-  .cat-draw-head button{border:none;background:none;font-size:24px;color:#999;line-height:1}
+  .cat-draw-head{position:relative;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;margin-bottom:20px;min-height:24px}
+  .cat-draw-head button{position:absolute;right:0;top:50%;transform:translateY(-50%);border:none;background:none;font-size:24px;color:#999;line-height:1}
   .cat-tabs{display:inline-flex;gap:8px;margin-bottom:18px}
   .ct{border:none;background:#f2f2f5;color:#888;border-radius:18px;padding:8px 20px;font-size:13.5px;font-weight:700}
   .ct.on{background:var(--coral);color:#fff}
