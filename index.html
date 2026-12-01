@@ -2217,7 +2217,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 
       <!-- 카테고리 -->
       <div class="sec">
-        <div class="sec-label"><svg class="sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg><span class="sl-t">카테고리</span> <span class="hint">'현장체험학습'·'찾아오는 현장체험학습'을 고르면 주소·연락처 등 정보 표를 채울 수 있어요 (선택)</span></div>
+        <div class="sec-label"><svg class="sec-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg><span class="sl-t">카테고리</span></div>
         <div class="chips" id="catChips"></div>
         <button class="dd-head" id="catHead" onclick="toggleDD('cat')">카테고리 선택하기 <span class="chev">▾</span></button>
         <div class="opt-panel" id="catPanel" style="display:none"></div>
@@ -4390,8 +4390,10 @@ async function mergeEditCollage(idx){
   const c=document.createElement('canvas'); c.width=wA+wB+gap; c.height=H;
   const cx=c.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,c.width,c.height);
   cx.drawImage(imA,0,0,wA,H); cx.drawImage(imB,wA+gap,0,wB,H);
-  const keep=_editImages[idx];
-  _editImages.splice(idx,2,{img:c.toDataURL('image/jpeg',0.9), desc:keep.desc||'', env:keep.env===true, spots:[]});
+  const keep=_editImages[idx], next=_editImages[idx+1];
+  // 합치기 전 낱장도 함께 보관 (이미 콜라주였던 사진은 그 낱장들을 이어 붙임)
+  const partsOf=im=>(im.parts&&im.parts.length>1)?im.parts.slice():[im.img];
+  _editImages.splice(idx,2,{img:c.toDataURL('image/jpeg',0.9), desc:keep.desc||'', env:keep.env===true, cover:keep.cover===true||next.cover===true, spots:[], parts:partsOf(keep).concat(partsOf(next))});
   renderEditImages();
   toast('아래 사진과 콜라주로 합쳤어요 · 모자이크는 사진 편집에서 하면 돼요');
 }
