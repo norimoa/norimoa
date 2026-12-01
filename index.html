@@ -1606,7 +1606,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div id="noticeBar"></div>
       <div id="brFilterBar"></div>
       <div class="br-sec" id="issueSec">
-        <h4>🗞️ 요즘 이슈 놀이 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
+        <h4>📈 요즘 인기주제 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
         <div class="issue-note" id="issueNote"></div>
         <div class="issue-chips" id="issueChips"></div>
         <div class="br-mini three" id="brRecommend"></div>
@@ -3449,18 +3449,26 @@ async function loadEngagement(){
   if(!SB)return;
   const like={}, mine=new Set(), cmt={}, view={}, sv={}, dl={};
   // 5개 집계 쿼리를 '동시에' 받아온다 (예전엔 하나씩 순서대로 기다려서 느렸음)
-  const q=async(t,cols)=>{ try{ const {data}=await SB.from(t).select(cols); return data||[]; }catch(e){ return []; } };
+  // when=true면 '언제 눌렀는지(created_at)'도 같이 받아 최근 7일 인기 계산에 씀. 그 칸이 없는 표면 날짜 없이 다시 받아서 총합은 그대로 유지
+  const q=async(t,cols,when)=>{ try{
+      let r=await SB.from(t).select(when?cols+',created_at':cols);
+      if(r.error && when) r=await SB.from(t).select(cols);
+      return r.data||[]; }catch(e){ return []; } };
   const [L,C,V,S,D]=await Promise.all([
-    q('likes','post_id,user_id'), q('comments','post_id'), q('post_views','post_id'),
-    q('post_saves','post_id'), q('attachment_downloads','url')
+    q('likes','post_id,user_id',true), q('comments','post_id',true), q('post_views','post_id',true),
+    q('post_saves','post_id',true), q('attachment_downloads','url')
   ]);
+  // 최근 7일 반응 점수: 좋아요·저장 3점, 댓글 2점, 조회 1점 (전체 인기 점수와 같은 비중)
+  const wk={}, since=Date.now()-7*864e5;
+  const addWeek=(rows,w)=>rows.forEach(r=>{ if(r.created_at && new Date(r.created_at).getTime()>=since) wk[r.post_id]=(wk[r.post_id]||0)+w; });
+  addWeek(L,3); addWeek(S,3); addWeek(C,2); addWeek(V,1);
   L.forEach(r=>{like[r.post_id]=(like[r.post_id]||0)+1; if(authUser&&r.user_id===authUser.id)mine.add(r.post_id);});
   C.forEach(r=>cmt[r.post_id]=(cmt[r.post_id]||0)+1);
   V.forEach(r=>view[r.post_id]=(view[r.post_id]||0)+1);
   S.forEach(r=>sv[r.post_id]=(sv[r.post_id]||0)+1);
   D.forEach(r=>dl[r.url]=(dl[r.url]||0)+1);
   window._dlCounts=dl; // 첨부파일별 다운로드(받은 사람) 수
-  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;});
+  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;});
 }
 /* 알림 생성: 상대에게(내가 아닐 때만) */
 async function createNotif(recipient, kind, postId, text){
@@ -5063,12 +5071,13 @@ function renderBrowse(){
   renderIssues();
   const pop=$('#brPopular');pop.innerHTML='';
   if(SB){
-    const top=(window._dbPosts||[]).filter(p=>!isTripPost(p)).sort((a,b)=>(b.like||0)-(a.like||0)).slice(0,6);   // 2줄 = 6장까지
+    // 최근 7일 동안 조회·좋아요·저장·댓글이 많았던 글 먼저. 이번 주 반응이 있는 글이 6개가 안 되면 전체 인기순으로 채움 (2줄 = 6장까지)
+    const top=(window._dbPosts||[]).filter(canSeePost).filter(p=>!isTripPost(p)).sort((a,b)=>((b.week||0)-(a.week||0)) || (popScore(b)-popScore(a))).slice(0,6);
     if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p)));
     else pop.innerHTML = _postsLoading
       ? '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>'
       : '<div class="empty" style="grid-column:1/-1">아직 인기 놀이가 없어요</div>';
-    const dl=document.querySelector('#popularSec .br-date'); if(dl){const d=new Date();dl.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 기준`;}
+    const dl=document.querySelector('#popularSec .br-date'); if(dl){const d=new Date();dl.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 기준 · 최근 7일`;}
   } else {
     brPopular.slice(0,6).forEach(c=>pop.appendChild(miniCard(c)));
   }
