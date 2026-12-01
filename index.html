@@ -1524,8 +1524,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .ct.on{background:var(--coral);color:#fff}
   .cat-group{margin-bottom:22px}
   .cgl{font-size:13px;color:#948b83;font-weight:700;margin-bottom:11px;display:flex;align-items:center;gap:6px}
-  .cg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .cg-item{background:#f5f2ee;border:1px solid #eee7e1;border-radius:12px;padding:13px 8px;font-size:13px;color:#555;font-weight:500;word-break:keep-all;overflow-wrap:anywhere}   /* 띄어쓰기에서 줄바꿈 ('찾아오는 / 체험학습'), 아주 긴 한 단어만 중간에서 */
+  .cg-grid{display:flex;flex-wrap:wrap;gap:7px}   /* 카테고리 버튼: 글자 길이만큼의 알약 모양 (웹 왼쪽 목록과 같은 모양) */
+  .cg-item{background:#f5f2ee;border:1px solid #eee7e1;border-radius:16px;padding:7px 13px;font-size:13px;color:#555;font-weight:500;word-break:keep-all;overflow-wrap:anywhere;max-width:100%}
   .cg-item:hover{background:var(--coral);color:#fff;border-color:var(--coral)}
   .cg-item.on-browse{background:var(--coral);color:#fff;border-color:var(--coral)}
 
@@ -1540,7 +1540,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     .br-mini{grid-template-columns:repeat(2,1fr)}
     .br-mini.three{grid-template-columns:repeat(3,1fr)}   /* 인기놀이: 한 줄(3개) */
     .cat-nav{width:130px}
-    .cg-grid{grid-template-columns:repeat(2,1fr)}
     /* 마이페이지 통계: 숫자 위, 라벨 아래로 세로 배치 → 한 줄에 다 들어옴 */
     .pc-stats{gap:14px}
     .pc-stats div{display:flex;flex-direction:column;align-items:center;gap:1px;white-space:nowrap}
