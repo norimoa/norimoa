@@ -2129,6 +2129,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div style="margin-top:10px"><button type="button" class="fa-btn" onclick="document.getElementById('commAttachInput').click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg> 파일 첨부 <span style="color:var(--sub);font-weight:400">· 이미지·PDF·한글(hwp)·워드 등</span></button>
       <div id="commPdfMzHint" style="display:none;margin-top:6px;font-size:12px;color:var(--sub);line-height:1.5">PDF로 첨부하면 자동으로 얼굴을 찾아 모자이크해요 · 첨부 후 '모자이크 수정' 버튼을 누르면 가리고 싶은 곳을 직접 고를 수 있어요</div></div>
       <div id="commAttachList" style="margin-top:8px"></div>
+      <label class="priv-row" style="margin:12px 0 0"><input type="checkbox" id="commPrivChk"><span class="pr-t"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만 보기</span></label>
       <label id="commNoticeRow" class="comm-notice-row" style="display:none">
         <input type="checkbox" id="commNotice"> <span>📢 공지로 등록 (관리자)</span>
       </label>
@@ -6042,12 +6043,15 @@ async function saveCatAdmin(){
 let communityDemo=[]; // 예시 글 없음 (실제 작성 글만 표시)
 function myAuthorObj(){return {name:profile.nick, icon:profile.icon, photo:profile.photo, color:'#86736b', init:(profile.nick||'나')[0]};}
 // 실제(Supabase) 모드에서는 DB 글만, 데모(키 없음) 모드에서만 로컬 임시 글 표시
-function commList(){ return SB ? (window._commPosts||[]) : (window._commPosts||[]).concat(communityDemo); }
+function commIsMine(p){ return p.db ? !!(authUser&&p.user_id===authUser.id) : (p.tid==='me'); }
+function commCanSee(p){ return !p || !p.priv || commIsMine(p); }   // '나만 보기' 글은 작성자에게만
+function commList(){ return (SB ? (window._commPosts||[]) : (window._commPosts||[]).concat(communityDemo)).filter(commCanSee); }
+const COMM_PRIV_BADGE='<span class="priv-badge" style="flex:0 0 auto"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만 보기</span>';
 async function loadCommunity(){
   if(!SB){ window._commPosts=[]; return; }
   try{
     const {data}=await SB.from('community_posts').select('*').order('created_at',{ascending:false});
-    window._commPosts=(data||[]).map(r=>({id:r.id, db:true, user_id:r.user_id, notice:!!r.is_notice,
+    window._commPosts=(data||[]).map(r=>({id:r.id, db:true, user_id:r.user_id, notice:!!r.is_notice, priv:!!r.is_private,
       title:r.title||'', body:r.body||'', date:fmtDate(r.created_at), attachments:r.attachments||[], category:r.category||'', ref:normalizeRefs(r.ref),
       author:{name:r.author_name||'선생님', icon:r.author_icon||'', photo:r.author_avatar||'', color:'#86736b', init:(r.author_name||'선')[0]}}));
   }catch(e){ window._commPosts=[]; }
@@ -6131,7 +6135,7 @@ function commCard(p){
     <div class="comm-top">
       <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
       <div class="who"><b>${esc(a.name||'선생님')}</b><small>${p.date||''}</small></div>
-      ${p.notice?'<span class="comm-badge">📢 공지</span>':''}
+      ${p.notice?'<span class="comm-badge">📢 공지</span>':''}${p.priv?COMM_PRIV_BADGE:''}
     </div>
     ${p.category?`<span class="comm-cat-badge">${esc(p.category)}</span>`:''}
     <div class="comm-title-row"><h3>${esc(p.title||'(제목 없음)')}</h3>${refThumbs}</div>
@@ -6320,6 +6324,7 @@ async function openCommWrite(){
   _commWriteCat=''; _commWriteRef=[]; renderCommWriteCats(); renderCommWriteRef();
   const nr=$('#commNoticeRow'); if(nr)nr.style.display=isAdmin()?'flex':'none';
   const nc=$('#commNotice'); if(nc)nc.checked=false;
+  { const pc=$('#commPrivChk'); if(pc)pc.checked=false; }
   const db=$('#commDraftBtn'); if(db)db.style.display='';
   open_('commWriteOverlay');
   try{
@@ -6328,6 +6333,7 @@ async function openCommWrite(){
       $('#commTitle').value=draft.title||''; $('#commBody').value=draft.body||'';
       _commWriteCat=draft.cat||''; _commWriteRef=normalizeRefs(draft.ref); renderCommWriteCats(); renderCommWriteRef();
       const nc2=$('#commNotice'); if(nc2 && isAdmin()) nc2.checked=!!draft.notice;
+      { const pc=$('#commPrivChk'); if(pc)pc.checked=!!draft.priv; }
       toast('임시저장한 내용을 불러왔어요 · 첨부파일은 다시 올려주세요');
     }
   }catch(e){}
@@ -6342,6 +6348,7 @@ function openCommEdit(id){
   _commWriteCat=p.category||''; _commWriteRef=normalizeRefs(p.ref); renderCommWriteCats(); renderCommWriteRef();
   const nr=$('#commNoticeRow'); if(nr)nr.style.display=isAdmin()?'flex':'none';
   const nc=$('#commNotice'); if(nc)nc.checked=!!p.notice;
+  { const pc=$('#commPrivChk'); if(pc)pc.checked=!!p.priv; }
   const db=$('#commDraftBtn'); if(db)db.style.display='none';
   swapOverlay('commPostOverlay','commWriteOverlay');
 }
@@ -6354,6 +6361,10 @@ async function commWriteDB(base, id){
     : SB.from('community_posts').insert(r).select();
   let row={...base};
   let res=await doIt(row);
+  if(res.error && _isMissingColErr(res.error) && ('is_private' in row) && /is_private/i.test((res.error.message||'')+'')){
+    if(row.is_private) return {data:null, error:{message:"'나만 보기'를 저장할 준비가 아직 안 됐어요. 체크를 풀고 올리거나 관리자에게 알려 주세요."}};
+    delete row.is_private; res=await doIt(row);
+  }
   // 없는 컬럼을 하나씩 떼어내며 최대 2번까지 재시도 (category → attachments 순)
   for(const col of ['category','attachments','ref']){
     if(res.error && _isMissingColErr(res.error) && (col in row)){
@@ -6368,15 +6379,16 @@ async function submitCommPost(){
   const title=$('#commTitle').value.trim(), body=$('#commBody').value.trim();
   if(!title && !body){ toast('제목이나 내용을 입력하세요'); return; }
   const notice=isAdmin() && $('#commNotice') && $('#commNotice').checked;
+  const priv=!!($('#commPrivChk') && $('#commPrivChk').checked);   // 나만 보기
   // ── 수정 모드 ──
   if(_commEditId){
     const p=commList().find(x=>String(x.id)===String(_commEditId));
     if(p){
-      if(!p.db){ p.title=title; p.body=body; p.notice=notice; p.category=_commWriteCat; p.ref=(_commWriteRef.length?_commWriteRef.slice():null); p.attachments=_commAtts.map(a=>({name:a.name,size:a.size,url:a.url})); close_('commWriteOverlay'); _commEditId=null; renderCommunity(); toast('수정했어요'); return; }
+      if(!p.db){ p.title=title; p.body=body; p.notice=notice; p.priv=priv; p.category=_commWriteCat; p.ref=(_commWriteRef.length?_commWriteRef.slice():null); p.attachments=_commAtts.map(a=>({name:a.name,size:a.size,url:a.url})); close_('commWriteOverlay'); _commEditId=null; renderCommunity(); toast('수정했어요'); return; }
       _commPublishing=true; showUploading(true,'수정 내용을 저장하는 중이에요…');
       try{
         const atts=await uploadCommAttachments();
-        const {data,error}=await commWriteDB({title, body, is_notice:!!notice, category:_commWriteCat, attachments:atts, ref:(_commWriteRef.length?_commWriteRef.slice():null)}, p.id);
+        const {data,error}=await commWriteDB({title, body, is_notice:!!notice, is_private:priv, category:_commWriteCat, attachments:atts, ref:(_commWriteRef.length?_commWriteRef.slice():null)}, p.id);
         if(error)throw error;
         if(!data||!data.length){ toast('수정이 반영되지 않았어요. Supabase에서 최신 SQL(수정 권한)을 실행했는지 확인해주세요.'); return; }
         close_('commWriteOverlay'); _commEditId=null; await loadCommunity(); renderCommunity(); toast('수정했어요'); return;
@@ -6386,14 +6398,14 @@ async function submitCommPost(){
     _commEditId=null; // 대상이 없으면 새 글로 진행
   }
   if(!SB){
-    communityDemo.unshift({id:'c'+Date.now(), tid:'me', notice, title, body, category:_commWriteCat, ref:(_commWriteRef.length?_commWriteRef.slice():null), date:'방금', attachments:_commAtts.map(a=>({name:a.name,size:a.size,url:a.url})), author:myAuthorObj()});
+    communityDemo.unshift({id:'c'+Date.now(), tid:'me', notice, priv, title, body, category:_commWriteCat, ref:(_commWriteRef.length?_commWriteRef.slice():null), date:'방금', attachments:_commAtts.map(a=>({name:a.name,size:a.size,url:a.url})), author:myAuthorObj()});
     close_('commWriteOverlay'); clearCommDraft(); renderCommunity(); toast('등록했어요 (데모)'); return;
   }
   if(!authUser){ toast('로그인이 필요해요'); openAuth('login'); return; }
   _commPublishing=true; showUploading(true,'자료가 올라가는 중이에요…');
   try{
     const atts=await uploadCommAttachments();
-    const row={ user_id:authUser.id, title, body, is_notice:!!notice, category:_commWriteCat, attachments:atts, ref:(_commWriteRef.length?_commWriteRef.slice():null),
+    const row={ user_id:authUser.id, title, body, is_notice:!!notice, is_private:priv, category:_commWriteCat, attachments:atts, ref:(_commWriteRef.length?_commWriteRef.slice():null),
       author_name:profile.nick, author_icon:profile.icon, author_avatar:profile.photo };
     const {error}=await commWriteDB(row, null); if(error)throw error;
     close_('commWriteOverlay'); clearCommDraft(); await loadCommunity(); renderCommunity();
@@ -6411,7 +6423,7 @@ function openCommPost(id){
     <div class="comm-top">
       <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
       <div class="who"><b>${esc(a.name||'선생님')}</b><small>${p.date||''}</small></div>
-      ${p.notice?'<span class="comm-badge">📢 공지</span>':''}
+      ${p.notice?'<span class="comm-badge">📢 공지</span>':''}${p.priv?COMM_PRIV_BADGE:''}
     </div>
     ${p.category?`<span class="comm-cat-badge" style="margin:8px 0 0">${esc(p.category)}</span>`:''}
     <h3 style="color:var(--coral-tx);font-size:18px;margin:8px 0 12px">${esc(p.title||'')}</h3>
@@ -9108,7 +9120,7 @@ async function saveCommDraft(){
   const title=($('#commTitle').value||'').trim();
   const body=($('#commBody').value||'').trim();
   if(!title && !body){ toast('임시저장할 내용이 없어요'); return; }
-  const draft={ id:COMM_DRAFT_ID, ts:Date.now(), title, body, cat:_commWriteCat||'', ref:(_commWriteRef||[]).map(r=>({...r})), notice:!!($('#commNotice')&&$('#commNotice').checked) };
+  const draft={ id:COMM_DRAFT_ID, ts:Date.now(), title, body, cat:_commWriteCat||'', ref:(_commWriteRef||[]).map(r=>({...r})), notice:!!($('#commNotice')&&$('#commNotice').checked), priv:!!($('#commPrivChk')&&$('#commPrivChk').checked) };
   const loggedIn=!!(SB && authUser);
   let ok;
   if(loggedIn){
