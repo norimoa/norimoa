@@ -626,6 +626,12 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .pe-field input:focus{outline:none;border-color:var(--coral);background:#fff}
   .pe-pw-btn{width:100%;border:1px solid #e7dcd6;background:#fff;color:var(--coral-tx);border-radius:11px;padding:12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
   .pe-pw-btn:hover{background:#faf5f2}
+  .pe-leave{text-align:center;margin-top:26px;font-size:12.5px}
+  .pe-leave a{color:#a9a09a;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .pe-leave a:hover{color:#c0453c}
+  .leave-list{margin:10px 0 0;padding-left:18px;font-size:13.5px;line-height:1.75;color:#5a5a62}
+  .leave-btn{background:#c9473d;color:#fff;border:none;border-radius:12px;padding:13px;font-size:14.5px;font-weight:700;font-family:inherit;cursor:pointer;width:100%;margin-top:6px}
+  .leave-btn:disabled{background:#e3c9c6;cursor:default}
   .role-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
   .role-grid button{border:1px solid #e7dcd6;background:#fff;border-radius:20px;padding:11px 6px;font-size:12.5px;color:#666;font-weight:500}
   .role-grid button.on{background:var(--coral);color:#fff;border-color:var(--coral)}
@@ -1936,6 +1942,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
         <label>비밀번호</label>
         <button type="button" class="pe-pw-btn" id="pwChangeLink" onclick="openPwChange('change')">비밀번호 변경</button>
       </div>
+      <div class="pe-leave" id="peLeaveField" style="display:none"><a onclick="openLeave()">회원 탈퇴</a></div>
     </div>
   </div>
 </div>
@@ -1991,6 +1998,26 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div class="pe-field"><label>새 비밀번호 확인</label><input id="pwNew2" type="password" autocomplete="new-password" placeholder="새 비밀번호를 한 번 더 입력" oninput="checkPwNew()"><div class="nick-status" id="pwNewMatch"></div></div>
       <button class="btn-fill wide" id="pwSubmitBtn" style="margin-top:6px" onclick="submitPwChange()">비밀번호 바꾸기</button>
       <div id="pwMsg" class="auth-msg" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 회원 탈퇴 확인 ============ -->
+<div class="overlay" id="leaveOverlay" onclick="if(event.target===this)close_('leaveOverlay')">
+  <div class="modal">
+    <div class="modal-head"><b>회원 탈퇴</b><button class="x" onclick="close_('leaveOverlay')">×</button></div>
+    <div class="auth-body">
+      <div class="auth-msg err" style="margin-top:0">탈퇴하면 아래 내용이 모두 삭제되고 <b>되돌릴 수 없어요.</b></div>
+      <ul class="leave-list">
+        <li>계정 정보 (이메일, 닉네임, 프로필 사진)</li>
+        <li>내가 올린 놀이글, 사진, 첨부파일, 행정 자료실 글</li>
+        <li>내가 쓴 댓글, 좋아요, 저장, 팔로우</li>
+        <li>내 폴더와 임시저장 글</li>
+      </ul>
+      <div class="pe-field"><label>확인을 위해 아래 칸에 <b>탈퇴</b>라고 적어 주세요</label><input id="leaveWord" placeholder="탈퇴" autocomplete="off" oninput="document.getElementById('leaveBtn').disabled=(this.value.trim()!=='탈퇴')"></div>
+      <button class="leave-btn" id="leaveBtn" disabled onclick="deleteMyAccount()">탈퇴하고 모두 삭제하기</button>
+      <button class="btn-line wide" style="margin-top:8px;width:100%" onclick="close_('leaveOverlay')">취소</button>
+      <div id="leaveMsg" class="auth-msg" style="display:none"></div>
     </div>
   </div>
 </div>
@@ -3014,6 +3041,7 @@ function openProfileEdit(){
   $('#peNick').value=profile.nick;
   renderPeAvatar();renderPeIcons();renderRoleGrid();
   { const pf=$('#pePwField'); if(pf)pf.style.display=hasPasswordLogin()?'':'none'; }   // 비밀번호 변경: 이메일로 가입한 계정에만
+  { const lf2=$('#peLeaveField'); if(lf2)lf2.style.display=(SB&&authUser)?'':'none'; }   // 회원 탈퇴: 로그인한 모든 계정
   // 구글 계정 연결 필드: 실제 로그인(SB+authUser) 상태에서만 노출
   // GOOGLE_LINK_ON=false 이면 잠시 숨김 (Supabase 수동연결/구글 설정 준비되면 true 로)
   const lf=$('#peLinkField');
@@ -3233,6 +3261,56 @@ async function submitPwChange(){
     else if(/reauth|session|expired|not authenticated/i.test(m)) pwInfo('확인 시간이 지났어요. 로그아웃했다가 다시 로그인한 뒤 시도해 주세요.', true);
     else pwInfo('바꾸지 못했어요: '+esc(m), true);
   }finally{ if(btn){ btn.disabled=false; btn.textContent='비밀번호 바꾸기'; } }
+}
+/* ===== 회원 탈퇴 (계정·데이터 삭제) =====
+   1) 사진 저장소의 내 파일 삭제 → 2) 서버 함수 delete_my_account 로 내 기록과 로그인 계정 삭제
+   3) 서버 함수가 아직 없으면: 지울 수 있는 내 기록을 직접 지우고, 프로필에 '탈퇴요청' 표시를 남겨 운영자가 계정을 마저 지울 수 있게 함 */
+function openLeave(){
+  if(!(SB&&authUser)){ toast('로그인 후 이용할 수 있어요'); return; }
+  const w=$('#leaveWord'); if(w)w.value=''; const b=$('#leaveBtn'); if(b){ b.disabled=true; b.textContent='탈퇴하고 모두 삭제하기'; }
+  const m=$('#leaveMsg'); if(m){ m.style.display='none'; m.innerHTML=''; }
+  open_('leaveOverlay');
+}
+async function removeMyStorage(uid){
+  const st=SB.storage.from(STORAGE_BUCKET);
+  const listAll=async(prefix)=>{ const out=[]; for(let off=0;;off+=100){ let r; try{ r=await st.list(prefix,{limit:100,offset:off}); }catch(e){ break; }
+      const d=(r&&r.data)||[]; out.push(...d); if(d.length<100) break; } return out; };
+  const paths=[];
+  for(const it of await listAll(uid)){
+    if(it && it.id==null){ (await listAll(uid+'/'+it.name)).forEach(x=>{ if(x&&x.name) paths.push(uid+'/'+it.name+'/'+x.name); }); }   // 폴더(comm, files)
+    else if(it && it.name) paths.push(uid+'/'+it.name);
+  }
+  for(let i=0;i<paths.length;i+=100){ try{ await st.remove(paths.slice(i,i+100)); }catch(e){} }
+  return paths.length;
+}
+async function deleteMyAccount(){
+  if(!(SB&&authUser)) return;
+  if((($('#leaveWord')||{}).value||'').trim()!=='탈퇴') return;
+  const uid=authUser.id, btn=$('#leaveBtn'), msg=$('#leaveMsg');
+  if(btn){ btn.disabled=true; btn.textContent='삭제하는 중이에요…'; }
+  let full=false;
+  try{
+    try{ await removeMyStorage(uid); }catch(e){}
+    try{ const r=await SB.rpc('delete_my_account'); full=!(r&&r.error); }catch(e){ full=false; }
+    if(!full){   // 서버 함수가 없을 때: 내 기록을 직접 지움
+      const del=async(t,col)=>{ try{ await SB.from(t).delete().eq(col,uid); }catch(e){} };
+      for(const t of ['likes','post_saves','post_views','attachment_downloads','comments','drafts','user_data','public_folders','community_posts','posts']) await del(t,'user_id');
+      await del('follows','follower_id'); await del('follows','following_id');
+      await del('notifications','user_id'); await del('notifications','actor_id');
+      try{ await SB.from('profiles').upsert({id:uid,nickname:'탈퇴요청_'+String(uid).slice(0,8),role:'탈퇴요청',icon:'',avatar_url:''}); }catch(e){}
+    }
+    try{ await SB.auth.signOut(); }catch(e){}
+    try{ Object.keys(localStorage).filter(k=>/^nolimoa/i.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+    authUser=null;
+    if(msg){ msg.className='auth-msg'; msg.style.display='block';
+      msg.innerHTML = full ? '탈퇴가 끝났어요. 계정과 모든 데이터를 삭제했어요. 그동안 이용해 주셔서 고맙습니다.'
+        : '글·사진 등 내 데이터를 삭제하고 로그아웃했어요. 로그인 계정 정보는 운영자가 확인한 뒤 7일 안에 마저 삭제해요.'; }
+    if(btn){ btn.textContent='완료'; }
+    setTimeout(()=>{ try{ location.replace(location.pathname); }catch(e){ location.reload(); } }, 2600);
+  }catch(e){
+    if(msg){ msg.className='auth-msg err'; msg.style.display='block'; msg.innerHTML='탈퇴를 끝내지 못했어요: '+esc(((e&&e.message)||e||'')+'')+'<br>잠시 후 다시 시도하거나 tweecys@naver.com 으로 알려 주세요.'; }
+    if(btn){ btn.disabled=false; btn.textContent='탈퇴하고 모두 삭제하기'; }
+  }
 }
 /* 재설정 메일 링크로 들어왔을 때: 로그인된 게 확인되면 새 비밀번호 창을 한 번 띄움 */
 function maybeOpenPwRecovery(){ if(_pwRecoveryShown || !authUser) return; _pwRecoveryShown=true; openPwChange('recovery'); }
