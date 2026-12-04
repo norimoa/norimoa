@@ -565,6 +565,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .push-row .push-txt{flex:1;min-width:0}
   .push-row b{display:block;font-size:13.5px;color:#4a3f39}
   .push-row small{display:block;margin-top:2px;font-size:11.5px;line-height:1.45;color:#9a8c82}
+  .push-row small.err{color:#c9473d}
   .push-sw{flex:none;width:44px;height:26px;border-radius:13px;border:none;padding:0;background:#d9cfc8;position:relative;cursor:pointer;transition:background .18s}
   .push-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .18s}
   .push-sw[aria-checked="true"]{background:#86736b}
@@ -3716,24 +3717,42 @@ async function pushState(){   // 'hide' | 'ios' | 'denied' | 'on' | 'off'
 }
 function isStandaloneApp(){ try{ return navigator.standalone===true || matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } }
 // 알림 권한이 이미 허용된 상태에서: 이 기기의 구독을 만들고(있으면 그대로) 내 계정에 연결
+function pushStep(step, promise, ms){   // 실패하면 어느 단계인지 붙여서 던진다 (화면에 원인을 보여 주려고)
+  const t=ms ? new Promise((_,no)=>setTimeout(()=>no(new Error('시간 초과')),ms)) : null;
+  return (t ? Promise.race([promise,t]) : promise).catch(e=>{ const err=(e instanceof Error)?e:new Error((e&&e.message)||String(e)); if(!err._step) err._step=step; throw err; });
+}
 async function pushSubscribe(){
-  const key=await pushServerKey(); if(!key) throw new Error('push server not ready');
-  let {reg,sub}=await pushCurrentSub();
+  const key=await pushServerKey(); if(!key){ const e=new Error('server key'); e._step='server'; throw e; }
+  let {reg,sub}=await pushStep('sw', pushCurrentSub());
   // 예전 키로 만들어진 구독이면 버리고 새로 만든다 (그대로 두면 알림이 도착하지 않음)
   if(sub){ let same=true; try{ const k=sub.options&&sub.options.applicationServerKey; if(k) same=(pushBytesToB64(k)===key); }catch(e){} if(!same){ try{ await sub.unsubscribe(); }catch(e){} sub=null; } }
-  if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:pushB64ToBytes(key)});
+  if(!sub) sub=await pushStep('subscribe', reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:pushB64ToBytes(key)}), 25000);
   const j=sub.toJSON();
-  const {error}=await SB.rpc('push_subscribe',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth});
-  if(error) throw error;
+  const {error}=await pushStep('save', SB.rpc('push_subscribe',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth}), 20000);
+  if(error){ const e=new Error(error.message||error.code||'rpc'); e._step='save'; throw e; }
   pushSetFlag('nolimoa_push_on',authUser.id); pushSetFlag('nolimoa_push_was','');
   return sub;
 }
+let _pushErr='';   // 스위치 아래에 보여 줄 실패 안내 (원인 파악용)
+function pushErrText(e){
+  const st=(e&&e._step)||'etc', d=((e&&e.name&&e.name!=='Error'?e.name+': ':'')+((e&&e.message)||'')).slice(0,90);
+  const head = st==='sw' ? '앱이 아직 준비되지 않았어요. 완전히 닫았다가 다시 열어서 켜 주세요.'
+    : st==='subscribe' ? '이 기기에서 알림 등록에 실패했어요. 인터넷 연결을 확인하고 다시 켜 주세요.'
+    : st==='save' ? '알림 설정을 서버에 저장하지 못했어요.'
+    : st==='server' ? '알림 서버가 아직 준비되지 않았어요.'
+    : '알림 설정을 바꾸지 못했어요.';
+  return head+' ('+st+(d?' · '+d:'')+')';
+}
 async function togglePush(on){
-  if(_pushBusy || !(SB && authUser)) return; _pushBusy=true;
+  if(_pushBusy || !(SB && authUser)) return; _pushBusy=true; _pushErr='';
   try{
     if(on){
-      const perm=await Notification.requestPermission();
-      if(perm!=='granted'){ toast(perm==='denied'?'알림이 차단되어 있어요. 기기 설정에서 허용해 주세요':'알림을 허용해야 켤 수 있어요'); return; }
+      let perm=Notification.permission;
+      if(perm!=='granted'){ try{ perm=await new Promise((res,rej)=>{ let r; try{ r=Notification.requestPermission(res); }catch(e){ rej(e); return; } if(r&&r.then) r.then(res,rej); }); }catch(e){ perm=Notification.permission; } }
+      if(perm!=='granted') perm=Notification.permission||perm;
+      if(perm!=='granted'){
+        _pushErr = perm==='denied' ? '' : "기기의 알림 허용 창에서 '허용'을 눌러야 켜져요. 창이 뜨지 않으면 폰 설정 → 애플리케이션 → 놀이모아(또는 Chrome) → 알림을 허용한 뒤 다시 켜 주세요. (permission: "+perm+")";
+        toast(perm==='denied'?'알림이 차단되어 있어요. 기기 설정에서 허용해 주세요':'알림을 허용해야 켤 수 있어요'); return; }
       await pushSubscribe();
       toast('이 기기로 알림을 보내 드릴게요');
       pushFn({op:'test'},true).catch(()=>{});   // 잘 켜졌는지 바로 확인용 알림 한 번
@@ -3743,7 +3762,7 @@ async function togglePush(on){
       pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was','');
       toast('이 기기 알림을 껐어요');
     }
-  }catch(e){ try{ console.warn('push toggle', e); }catch(_){} toast('알림 설정을 바꾸지 못했어요. 잠시 후 다시 해 주세요'); }
+  }catch(e){ try{ console.warn('push toggle', e); }catch(_){} _pushErr=pushErrText(e); toast('알림을 켜지 못했어요. 알림창(종 모양)에서 안내를 확인해 주세요'); }
   finally{ _pushBusy=false; renderPushRow(); }
 }
 async function renderPushRow(){
@@ -3752,8 +3771,10 @@ async function renderPushRow(){
   if(st==='hide'){ row.style.display='none'; return; }
   const sw=row.querySelector('.push-sw');
   sw.style.display=(st==='on'||st==='off')?'':'none'; sw.setAttribute('aria-checked', st==='on'?'true':'false');
-  row.querySelector('.push-sub').textContent = st==='ios' ? "아이폰은 공유 버튼 → '홈 화면에 추가'로 설치한 뒤에 켤 수 있어요"
-    : st==='denied' ? '알림이 차단되어 있어요. 기기(브라우저) 설정에서 놀이모아 알림을 허용해 주세요'
+  const subEl=row.querySelector('.push-sub'); const err=(st==='off'&&_pushErr)?_pushErr:'';
+  subEl.classList.toggle('err', !!err);
+  subEl.textContent = err ? err : st==='ios' ? "아이폰은 공유 버튼 → '홈 화면에 추가'로 설치한 뒤에 켤 수 있어요"
+    : st==='denied' ? '알림이 차단되어 있어요. 폰 설정 → 애플리케이션 → 놀이모아(또는 Chrome) → 알림을 허용해 주세요'
     : '좋아요·댓글·팔로우가 생기면 바로 알려 드려요';
   row.style.display='';
 }
