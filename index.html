@@ -552,6 +552,15 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .notif-row .nb p{font-size:13.5px;line-height:1.5}
   .notif-row .nb small{color:var(--sub);font-size:11.5px}
   .notif-row .nt-ic{font-size:15px}
+  .modal.push-ask{max-width:330px;padding:26px 22px 18px;text-align:center}
+  .push-ask-ic{width:54px;height:54px;border-radius:50%;background:#f8ebe8;color:#86736b;display:grid;place-items:center;margin:0 auto 14px}
+  .push-ask b{display:block;font-size:16.5px;color:#3d3430}
+  .push-ask p{margin:8px 0 18px;font-size:13.5px;line-height:1.6;color:#7a6a60}
+  .push-ask-btns{display:flex;gap:8px}
+  .push-ask-btns button{flex:1;border:none;border-radius:12px;padding:12px 0;font-size:14.5px;font-weight:700;font-family:inherit;cursor:pointer}
+  .push-ask-no{background:#f1ebe7;color:#7a6a60}
+  .push-ask-yes{background:#86736b;color:#fff}
+  .push-ask small{display:block;margin-top:12px;font-size:11.5px;color:#a89a90}
   .push-row{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#faf6f3;border-bottom:1px solid var(--line)}
   .push-row .push-txt{flex:1;min-width:0}
   .push-row b{display:block;font-size:13.5px;color:#4a3f39}
@@ -2013,6 +2022,18 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 </div>
 
 <!-- ============ 회원 탈퇴 확인 ============ -->
+<div class="overlay" id="pushAskOverlay" onclick="if(event.target===this)close_('pushAskOverlay')">
+  <div class="modal push-ask">
+    <div class="push-ask-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 1 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+    <b>알림을 받아 보시겠어요?</b>
+    <p>내 놀이에 좋아요·댓글이 달리거나<br>누가 나를 팔로우하면 바로 알려 드려요.</p>
+    <div class="push-ask-btns">
+      <button type="button" class="push-ask-no" onclick="close_('pushAskOverlay')">나중에</button>
+      <button type="button" class="push-ask-yes" onclick="close_('pushAskOverlay');togglePush(true)">알림 받기</button>
+    </div>
+    <small>알림창(종 모양)에서 언제든 켜고 끌 수 있어요</small>
+  </div>
+</div>
 <div class="overlay" id="leaveOverlay" onclick="if(event.target===this)close_('leaveOverlay')">
   <div class="modal">
     <div class="modal-head"><b>회원 탈퇴</b><button class="x" onclick="close_('leaveOverlay')">×</button></div>
@@ -3743,6 +3764,23 @@ async function pushSync(){
   if(pushFlag('nolimoa_push_on')!==authUser.id && pushFlag('nolimoa_push_was')!==authUser.id) return;
   _pushSynced=authUser.id;
   try{ await pushSubscribe(); }catch(e){}
+}
+// 로그인한 뒤 이 기기에서 처음 한 번: "알림을 받아 보시겠어요?" 창을 띄운다.
+// (여기서 '알림 받기'를 눌러야 기기의 허용 창이 뜸 — 바로 기기 허용 창부터 띄우면 아이폰에서는 막히고, 한 번 거절하면 다시 물어볼 수 없어서)
+let _pushAskTimer=null;
+function pushMaybeAsk(){
+  clearTimeout(_pushAskTimer);
+  _pushAskTimer=setTimeout(async()=>{
+    try{
+      if(!(SB && authUser) || !pushCapable() || Notification.permission!=='default') return;
+      if(pushFlag('nolimoa_push_asked')) return;
+      if(!(await pushServerKey())) return;
+      if(!authUser || document.querySelector('.overlay.on') || document.hidden) return;   // 다른 창이 떠 있으면 다음 기회에
+      const g=$('#gateOverlay'); if(g && getComputedStyle(g).display!=='none') return;
+      pushSetFlag('nolimoa_push_asked','1');
+      open_('pushAskOverlay');
+    }catch(e){}
+  },1800);
 }
 // 로그아웃: 이 기기를 내 계정에서 떼어 낸다 (다음 사람이 로그인해도 내 알림이 가지 않게). 같은 계정으로 다시 로그인하면 자동으로 다시 켜짐
 async function pushOnLogout(){
@@ -9879,10 +9917,10 @@ if(SB){
   loadCategories();   // 로그인 전에도 관리자가 편집한 카테고리를 모두에게 반영
   loadCaptions();     // 사진 밑 캡션도 모두에게 반영
   loadCommCats();     // 커뮤니티 카테고리도 모두에게 반영
-  refreshSession().then(()=>{ pushSync(); if(!pushOpenFromHash() && !openSharedPost() && !openHashView()) restoreLastView(); // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
+  refreshSession().then(()=>{ pushSync(); pushMaybeAsk(); if(!pushOpenFromHash() && !openSharedPost() && !openHashView()) restoreLastView(); // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
     if(_pwRecoveryLink) maybeOpenPwRecovery();                       // 비밀번호 재설정 메일의 링크로 들어온 경우
     else if(_authLinkExpired && !authUser){ openAuth('login'); authInfo('메일의 링크가 만료됐거나 이미 사용됐어요. 아래 <b>비밀번호를 잊으셨나요?</b>를 눌러 다시 받아 주세요.', true); } });
-  SB.auth.onAuthStateChange((ev)=>{ refreshSession().then(()=>{ pushSync(); if(ev==='PASSWORD_RECOVERY') maybeOpenPwRecovery(); }); });
+  SB.auth.onAuthStateChange((ev)=>{ refreshSession().then(()=>{ pushSync(); pushMaybeAsk(); if(ev==='PASSWORD_RECOVERY') maybeOpenPwRecovery(); }); });
 } else {
   if(!openSharedPost() && !openHashView()) restoreLastView(); // 데모 모드
 }
