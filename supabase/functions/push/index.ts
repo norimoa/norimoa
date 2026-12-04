@@ -4,7 +4,18 @@
 // - {op:'test'} : 로그인한 본인 기기로 확인용 알림을 보내요
 // - {op:'send'} : 데이터베이스(좋아요·댓글·팔로우 트리거)만 부를 수 있어요 — x-push-secret 확인
 const SB_URL = Deno.env.get('SUPABASE_URL') || '';
-const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+// 서버 전용 키: 예전 방식(service_role)과 새 방식(secret key) 어느 쪽 프로젝트에서도 동작하도록
+function serverKey() {
+  const legacy = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (legacy) return legacy;
+  const one = Deno.env.get('SUPABASE_SECRET_KEY');
+  if (one) return one;
+  try {
+    const many = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
+    return many.default || Object.values(many)[0] || '';
+  } catch (_) { return ''; }
+}
+const SB_KEY = serverKey();
 const SUBJECT = 'https://norimoa.com';
 const PUSH_HOSTS = ['fcm.googleapis.com', '.push.apple.com', '.push.services.mozilla.com', '.notify.windows.com'];
 const CORS = {
