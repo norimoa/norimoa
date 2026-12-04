@@ -552,6 +552,14 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .notif-row .nb p{font-size:13.5px;line-height:1.5}
   .notif-row .nb small{color:var(--sub);font-size:11.5px}
   .notif-row .nt-ic{font-size:15px}
+  .push-row{display:flex;align-items:center;gap:12px;padding:12px 20px;background:#faf6f3;border-bottom:1px solid var(--line)}
+  .push-row .push-txt{flex:1;min-width:0}
+  .push-row b{display:block;font-size:13.5px;color:#4a3f39}
+  .push-row small{display:block;margin-top:2px;font-size:11.5px;line-height:1.45;color:#9a8c82}
+  .push-sw{flex:none;width:44px;height:26px;border-radius:13px;border:none;padding:0;background:#d9cfc8;position:relative;cursor:pointer;transition:background .18s}
+  .push-sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .18s}
+  .push-sw[aria-checked="true"]{background:#86736b}
+  .push-sw[aria-checked="true"] i{transform:translateX(18px)}
   .notif-row .nt-go{cursor:pointer}
   .notif-row b.nt-go:hover{text-decoration:underline}
 
@@ -2506,6 +2514,10 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 <div class="overlay" id="notifOverlay" onclick="if(event.target===this)close_('notifOverlay')">
   <div class="modal">
     <div class="modal-head"><b><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M18 8A6 6 0 1 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>알림</b><button class="x" onclick="close_('notifOverlay')">×</button></div>
+    <div class="push-row" id="pushRow" style="display:none">
+      <div class="push-txt"><b>이 기기로 알림 받기</b><small class="push-sub"></small></div>
+      <button type="button" class="push-sw" role="switch" aria-checked="false" aria-label="이 기기로 알림 받기" onclick="togglePush(this.getAttribute('aria-checked')!=='true')"><i></i></button>
+    </div>
     <div id="notifList"></div>
   </div>
 </div>
@@ -3375,7 +3387,7 @@ async function doAuth(){
     }
   }finally{ if(btn){btn.disabled=false; btn.textContent='계속하기';} }
 }
-async function logout(){if(SB)await SB.auth.signOut();authUser=null;myFollowing=new Set();
+async function logout(){if(SB){ try{ await pushOnLogout(); }catch(e){} await SB.auth.signOut(); }authUser=null;myFollowing=new Set();
   profile={nick:'게스트',role:'',roleShort:'',icon:'',photo:'',guest:true};
   applyAuthUI();if($('#v-my').classList.contains('on'))renderMyPage();toast('로그아웃되었어요');}
 async function googleAuth(){
@@ -3645,6 +3657,117 @@ async function loadEngagement(){
   window._dlCounts=dl; // 첨부파일별 다운로드(받은 사람) 수
   (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;});
 }
+/* ── 폰으로 알림 받기 (웹 푸시) ──
+   서버 준비(Supabase의 push 함수 + supabase/push.sql)가 끝나기 전에는 스위치가 아예 보이지 않아요 */
+let _pushKey;                 // undefined=아직 확인 안 함, ''=서버 준비 안 됨
+let _pushBusy=false, _pushSynced='';
+function pushCapable(){ return !!(SB && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window); }
+function pushIsIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+function pushB64ToBytes(v){ v=String(v).replace(/-/g,'+').replace(/_/g,'/'); const bin=atob(v+'='.repeat((4-v.length%4)%4)); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i); return a; }
+function pushBytesToB64(buf){ const a=new Uint8Array(buf); let t=''; for(let i=0;i<a.length;i++)t+=String.fromCharCode(a[i]); return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function pushFlag(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+function pushSetFlag(k,v){ try{ if(v)localStorage.setItem(k,v); else localStorage.removeItem(k); }catch(e){} }
+async function pushFn(body, asUser){
+  const h={'Content-Type':'application/json', apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+SUPABASE_ANON_KEY};
+  if(asUser){ try{ const {data}=await SB.auth.getSession(); if(data&&data.session) h.Authorization='Bearer '+data.session.access_token; }catch(e){} }
+  const r=await fetch(SUPABASE_URL+'/functions/v1/push',{method:'POST',headers:h,body:JSON.stringify(body)});
+  if(!r.ok) throw new Error('push '+r.status);
+  return r.json();
+}
+async function pushServerKey(){
+  if(_pushKey!==undefined) return _pushKey;
+  const c=pushFlag('nolimoa_push_key'); if(c){ _pushKey=c; return c; }
+  try{ const j=await pushFn({op:'key'}); _pushKey=(j&&j.publicKey)||''; }catch(e){ _pushKey=''; }
+  if(_pushKey) pushSetFlag('nolimoa_push_key',_pushKey);
+  return _pushKey;
+}
+// 서비스워커가 준비되지 않으면(등록 실패 등) 끝없이 기다리지 않게 3초까지만
+async function pushCurrentSub(){
+  const reg=await Promise.race([navigator.serviceWorker.ready, new Promise((_,no)=>setTimeout(()=>no(new Error('sw timeout')),3000))]);
+  return {reg, sub:await reg.pushManager.getSubscription()};
+}
+async function pushState(){   // 'hide' | 'ios' | 'denied' | 'on' | 'off'
+  if(!(SB && authUser)) return 'hide';
+  if(!(await pushServerKey())) return 'hide';
+  if(!pushCapable()) return (pushIsIOS() && !isStandaloneApp()) ? 'ios' : 'hide';
+  if(Notification.permission==='denied') return 'denied';
+  try{ const {sub}=await pushCurrentSub(); return (sub && Notification.permission==='granted' && pushFlag('nolimoa_push_on')===authUser.id) ? 'on' : 'off'; }catch(e){ return 'hide'; }
+}
+function isStandaloneApp(){ try{ return navigator.standalone===true || matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } }
+// 알림 권한이 이미 허용된 상태에서: 이 기기의 구독을 만들고(있으면 그대로) 내 계정에 연결
+async function pushSubscribe(){
+  const key=await pushServerKey(); if(!key) throw new Error('push server not ready');
+  let {reg,sub}=await pushCurrentSub();
+  // 예전 키로 만들어진 구독이면 버리고 새로 만든다 (그대로 두면 알림이 도착하지 않음)
+  if(sub){ let same=true; try{ const k=sub.options&&sub.options.applicationServerKey; if(k) same=(pushBytesToB64(k)===key); }catch(e){} if(!same){ try{ await sub.unsubscribe(); }catch(e){} sub=null; } }
+  if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:pushB64ToBytes(key)});
+  const j=sub.toJSON();
+  const {error}=await SB.rpc('push_subscribe',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth});
+  if(error) throw error;
+  pushSetFlag('nolimoa_push_on',authUser.id); pushSetFlag('nolimoa_push_was','');
+  return sub;
+}
+async function togglePush(on){
+  if(_pushBusy || !(SB && authUser)) return; _pushBusy=true;
+  try{
+    if(on){
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted'){ toast(perm==='denied'?'알림이 차단되어 있어요. 기기 설정에서 허용해 주세요':'알림을 허용해야 켤 수 있어요'); return; }
+      await pushSubscribe();
+      toast('이 기기로 알림을 보내 드릴게요');
+      pushFn({op:'test'},true).catch(()=>{});   // 잘 켜졌는지 바로 확인용 알림 한 번
+    }else{
+      const {sub}=await pushCurrentSub();
+      if(sub){ try{ await SB.rpc('push_unsubscribe',{p_endpoint:sub.endpoint}); }catch(e){} try{ await sub.unsubscribe(); }catch(e){} }
+      pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was','');
+      toast('이 기기 알림을 껐어요');
+    }
+  }catch(e){ try{ console.warn('push toggle', e); }catch(_){} toast('알림 설정을 바꾸지 못했어요. 잠시 후 다시 해 주세요'); }
+  finally{ _pushBusy=false; renderPushRow(); }
+}
+async function renderPushRow(){
+  const row=$('#pushRow'); if(!row) return;
+  let st='hide'; try{ st=await pushState(); }catch(e){}
+  if(st==='hide'){ row.style.display='none'; return; }
+  const sw=row.querySelector('.push-sw');
+  sw.style.display=(st==='on'||st==='off')?'':'none'; sw.setAttribute('aria-checked', st==='on'?'true':'false');
+  row.querySelector('.push-sub').textContent = st==='ios' ? "아이폰은 공유 버튼 → '홈 화면에 추가'로 설치한 뒤에 켤 수 있어요"
+    : st==='denied' ? '알림이 차단되어 있어요. 기기(브라우저) 설정에서 놀이모아 알림을 허용해 주세요'
+    : '좋아요·댓글·팔로우가 생기면 바로 알려 드려요';
+  row.style.display='';
+}
+// 로그인 상태가 확인되면: 이 기기에서 알림을 켜 둔 계정이면 구독을 최신으로 맞춘다 (세션당 한 번)
+async function pushSync(){
+  if(!(SB && authUser) || !pushCapable() || Notification.permission!=='granted') return;
+  if(_pushSynced===authUser.id) return;
+  if(pushFlag('nolimoa_push_on')!==authUser.id && pushFlag('nolimoa_push_was')!==authUser.id) return;
+  _pushSynced=authUser.id;
+  try{ await pushSubscribe(); }catch(e){}
+}
+// 로그아웃: 이 기기를 내 계정에서 떼어 낸다 (다음 사람이 로그인해도 내 알림이 가지 않게). 같은 계정으로 다시 로그인하면 자동으로 다시 켜짐
+async function pushOnLogout(){
+  const uid=pushFlag('nolimoa_push_on'); _pushSynced='';
+  if(!uid || !pushCapable()) return;
+  try{ const {sub}=await pushCurrentSub(); if(sub) await SB.rpc('push_unsubscribe',{p_endpoint:sub.endpoint}); }catch(e){}
+  pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was',uid);
+}
+// 폰 알림을 눌러서 들어왔을 때: 해당 글(#play=) 또는 알림창(#notif) 열기
+function pushOpenUrl(url){
+  if([...document.querySelectorAll('.overlay.on')].some(o=>o.id!=='notifOverlay')){ if(SB&&authUser) loadNotifs().catch(()=>{}); return; }   // 글쓰기 등 다른 창이 열려 있으면 방해하지 않음
+  const m=String(url||'').match(/play=([\w-]+)/);
+  const p=m ? allPosts().find(x=>String(x.id)===m[1]) : null;
+  if(p){ if($('#notifOverlay').classList.contains('on')) close_('notifOverlay'); openPost(p); return; }
+  if(authUser && !$('#notifOverlay').classList.contains('on')) openNotif();
+}
+function pushOpenFromHash(){
+  if(!/^#notif\b/.test(location.hash||'')) return false;
+  try{ history.replaceState(history.state||null,'',location.pathname); }catch(e){}
+  if(authUser) openNotif();
+  return true;
+}
+if('serviceWorker' in navigator){ try{ navigator.serviceWorker.addEventListener('message',(ev)=>{ const d=ev.data||{};
+  if(d.type==='push'){ if(SB&&authUser) loadNotifs().catch(()=>{}); }
+  else if(d.type==='push-open'){ try{ pushOpenUrl(d.url); }catch(e){} } }); }catch(e){} }
 /* 알림 생성: 상대에게(내가 아닐 때만) */
 async function createNotif(recipient, kind, postId, text){
   if(!(SB && authUser) || !recipient || recipient===authUser.id) return;
@@ -4629,6 +4752,7 @@ async function openNotif(){
     if(!ov || !ov.classList.contains('on')){ try{ toast('알림 창을 열 수 없어요'); }catch(e){} }
     // 1) 지금 갖고 있는 알림을 먼저 그린다 (재조회가 실패해도 화면은 비지 않도록)
     try{ renderNotifList(); }catch(e){ const b=$('#notifList'); if(b)b.innerHTML='<div class="empty">아직 받은 알림이 없어요</div>'; }
+    renderPushRow();   // '이 기기로 알림 받기' 스위치 (서버 준비 전에는 숨김)
     // 2) 읽음 처리
     const _now=Date.now(); _notifSeenTs=_now;
     try{ localStorage.setItem('nolimoa_notif_seen', String(_now)); }catch(e){}
@@ -9755,10 +9879,10 @@ if(SB){
   loadCategories();   // 로그인 전에도 관리자가 편집한 카테고리를 모두에게 반영
   loadCaptions();     // 사진 밑 캡션도 모두에게 반영
   loadCommCats();     // 커뮤니티 카테고리도 모두에게 반영
-  refreshSession().then(()=>{ if(!openSharedPost() && !openHashView()) restoreLastView(); // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
+  refreshSession().then(()=>{ pushSync(); if(!pushOpenFromHash() && !openSharedPost() && !openHashView()) restoreLastView(); // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
     if(_pwRecoveryLink) maybeOpenPwRecovery();                       // 비밀번호 재설정 메일의 링크로 들어온 경우
     else if(_authLinkExpired && !authUser){ openAuth('login'); authInfo('메일의 링크가 만료됐거나 이미 사용됐어요. 아래 <b>비밀번호를 잊으셨나요?</b>를 눌러 다시 받아 주세요.', true); } });
-  SB.auth.onAuthStateChange((ev)=>{ refreshSession().then(()=>{ if(ev==='PASSWORD_RECOVERY') maybeOpenPwRecovery(); }); });
+  SB.auth.onAuthStateChange((ev)=>{ refreshSession().then(()=>{ pushSync(); if(ev==='PASSWORD_RECOVERY') maybeOpenPwRecovery(); }); });
 } else {
   if(!openSharedPost() && !openHashView()) restoreLastView(); // 데모 모드
 }
