@@ -3682,7 +3682,7 @@ async function loadEngagement(){
 /* ── 폰으로 알림 받기 (웹 푸시) ──
    서버 준비(Supabase의 push 함수 + supabase/push.sql)가 끝나기 전에는 스위치가 아예 보이지 않아요 */
 let _pushKey;                 // undefined=아직 확인 안 함, ''=서버 준비 안 됨
-let _pushBusy=false, _pushSynced='';
+let _pushBusy=false, _pushSynced='', _pushOnUid='', _pushDbg='', _pushJustOn=false;
 function pushCapable(){ return !!(SB && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window); }
 function pushIsIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
 function pushB64ToBytes(v){ v=String(v).replace(/-/g,'+').replace(/_/g,'/'); const bin=atob(v+'='.repeat((4-v.length%4)%4)); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i); return a; }
@@ -3713,7 +3713,12 @@ async function pushState(){   // 'hide' | 'ios' | 'denied' | 'on' | 'off'
   if(!(await pushServerKey())) return 'hide';
   if(!pushCapable()) return (pushIsIOS() && !isStandaloneApp()) ? 'ios' : 'hide';
   if(Notification.permission==='denied') return 'denied';
-  try{ const {sub}=await pushCurrentSub(); return (sub && Notification.permission==='granted' && pushFlag('nolimoa_push_on')===authUser.id) ? 'on' : 'off'; }catch(e){ return 'hide'; }
+  try{ const {sub}=await pushCurrentSub(); const flag=pushFlag('nolimoa_push_on'), perm=Notification.permission;
+    _pushDbg='perm:'+perm+' · sub:'+(sub?'y':'n')+' · flag:'+(flag?(flag===authUser.id?'me':'other'):'none')+' · mem:'+(_pushOnUid===authUser.id?'y':'n');
+    // 켜짐 = 이 기기에 구독이 있고 + 알림 권한이 허용이고 + 다른 계정의 것이 아님
+    // (기기 저장소에 표시를 못 남긴 경우에도 켜짐으로 보이도록, 표시가 '없을 때'는 켜진 것으로 본다)
+    const granted=(perm==='granted' || _pushOnUid===authUser.id), mine=(_pushOnUid===authUser.id || !flag || flag===authUser.id);
+    return (sub && granted && mine) ? 'on' : 'off'; }catch(e){ _pushDbg='sw:'+((e&&e.message)||e); return 'hide'; }
 }
 function isStandaloneApp(){ try{ return navigator.standalone===true || matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } }
 // 알림 권한이 이미 허용된 상태에서: 이 기기의 구독을 만들고(있으면 그대로) 내 계정에 연결
@@ -3728,9 +3733,12 @@ async function pushSubscribe(){
   if(sub){ let same=true; try{ const k=sub.options&&sub.options.applicationServerKey; if(k) same=(pushBytesToB64(k)===key); }catch(e){} if(!same){ try{ await sub.unsubscribe(); }catch(e){} sub=null; } }
   if(!sub) sub=await pushStep('subscribe', reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:pushB64ToBytes(key)}), 25000);
   const j=sub.toJSON();
-  const {error}=await pushStep('save', SB.rpc('push_subscribe',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth}), 20000);
-  if(error){ const e=new Error(error.message||error.code||'rpc'); e._step='save'; throw e; }
-  pushSetFlag('nolimoa_push_on',authUser.id); pushSetFlag('nolimoa_push_was','');
+  // 서버 저장이 실패하면 기기 구독도 되돌린다 (서버엔 없는데 스위치만 켜져 보이지 않게)
+  let saveErr=null;
+  try{ const {error}=await pushStep('save', SB.rpc('push_subscribe',{p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth}), 20000);
+    if(error){ saveErr=new Error(error.message||error.code||'rpc'); saveErr._step='save'; } }catch(e){ saveErr=e; }
+  if(saveErr){ try{ await sub.unsubscribe(); }catch(e){} pushSetFlag('nolimoa_push_on',''); throw saveErr; }
+  _pushOnUid=authUser.id; pushSetFlag('nolimoa_push_on',authUser.id); pushSetFlag('nolimoa_push_was','');
   return sub;
 }
 let _pushErr='';   // 스위치 아래에 보여 줄 실패 안내 (원인 파악용)
@@ -3753,13 +3761,13 @@ async function togglePush(on){
       if(perm!=='granted'){
         _pushErr = perm==='denied' ? '' : "기기의 알림 허용 창에서 '허용'을 눌러야 켜져요. 창이 뜨지 않으면 폰 설정 → 애플리케이션 → 놀이모아(또는 Chrome) → 알림을 허용한 뒤 다시 켜 주세요. (permission: "+perm+")";
         toast(perm==='denied'?'알림이 차단되어 있어요. 기기 설정에서 허용해 주세요':'알림을 허용해야 켤 수 있어요'); return; }
-      await pushSubscribe();
+      await pushSubscribe(); _pushJustOn=true;
       toast('이 기기로 알림을 보내 드릴게요');
       pushFn({op:'test'},true).catch(()=>{});   // 잘 켜졌는지 바로 확인용 알림 한 번
     }else{
       const {sub}=await pushCurrentSub();
       if(sub){ try{ await SB.rpc('push_unsubscribe',{p_endpoint:sub.endpoint}); }catch(e){} try{ await sub.unsubscribe(); }catch(e){} }
-      pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was','');
+      _pushOnUid=''; pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was','');
       toast('이 기기 알림을 껐어요');
     }
   }catch(e){ try{ console.warn('push toggle', e); }catch(_){} _pushErr=pushErrText(e); toast('알림을 켜지 못했어요. 알림창(종 모양)에서 안내를 확인해 주세요'); }
@@ -3768,6 +3776,7 @@ async function togglePush(on){
 async function renderPushRow(){
   const row=$('#pushRow'); if(!row) return;
   let st='hide'; try{ st=await pushState(); }catch(e){}
+  if(_pushJustOn){ _pushJustOn=false; if(st!=='on'){ _pushErr='알림은 켜졌는데 표시가 바뀌지 않았어요. 이 글자를 캡처해서 알려 주세요. ('+st+' · '+_pushDbg+')'; if(st==='hide') st='off'; } }
   if(st==='hide'){ row.style.display='none'; return; }
   const sw=row.querySelector('.push-sw');
   sw.style.display=(st==='on'||st==='off')?'':'none'; sw.setAttribute('aria-checked', st==='on'?'true':'false');
@@ -3782,9 +3791,15 @@ async function renderPushRow(){
 async function pushSync(){
   if(!(SB && authUser) || !pushCapable() || Notification.permission!=='granted') return;
   if(_pushSynced===authUser.id) return;
-  if(pushFlag('nolimoa_push_on')!==authUser.id && pushFlag('nolimoa_push_was')!==authUser.id) return;
-  _pushSynced=authUser.id;
-  try{ await pushSubscribe(); }catch(e){}
+  const uid=authUser.id, flag=pushFlag('nolimoa_push_on'), was=pushFlag('nolimoa_push_was');
+  _pushSynced=uid;
+  try{
+    if(flag===uid || was===uid){ await pushSubscribe(); return; }
+    const {sub}=await pushCurrentSub();
+    if(!sub) return;
+    if(!flag) await pushSubscribe();                                    // 표시는 없지만 이 기기에 구독이 남아 있음 → 지금 계정에 연결
+    else { try{ await sub.unsubscribe(); }catch(e){} pushSetFlag('nolimoa_push_on',''); }   // 다른 계정이 켜 둔 구독 → 끊는다 (그 사람 알림이 이 기기로 오지 않게)
+  }catch(e){}
 }
 // 로그인한 뒤 이 기기에서 처음 한 번: "알림을 받아 보시겠어요?" 창을 띄운다.
 // (여기서 '알림 받기'를 눌러야 기기의 허용 창이 뜸 — 바로 기기 허용 창부터 띄우면 아이폰에서는 막히고, 한 번 거절하면 다시 물어볼 수 없어서)
@@ -3805,10 +3820,11 @@ function pushMaybeAsk(){
 }
 // 로그아웃: 이 기기를 내 계정에서 떼어 낸다 (다음 사람이 로그인해도 내 알림이 가지 않게). 같은 계정으로 다시 로그인하면 자동으로 다시 켜짐
 async function pushOnLogout(){
-  const uid=pushFlag('nolimoa_push_on'); _pushSynced='';
-  if(!uid || !pushCapable()) return;
-  try{ const {sub}=await pushCurrentSub(); if(sub) await SB.rpc('push_unsubscribe',{p_endpoint:sub.endpoint}); }catch(e){}
-  pushSetFlag('nolimoa_push_on',''); pushSetFlag('nolimoa_push_was',uid);
+  const uid=pushFlag('nolimoa_push_on')||_pushOnUid; _pushSynced=''; _pushOnUid='';
+  if(!pushCapable()) return;
+  let had=false;
+  try{ const {sub}=await pushCurrentSub(); if(sub){ had=true; try{ await SB.rpc('push_unsubscribe',{p_endpoint:sub.endpoint}); }catch(e){} try{ await sub.unsubscribe(); }catch(e){} } }catch(e){}
+  pushSetFlag('nolimoa_push_on',''); if(uid && had) pushSetFlag('nolimoa_push_was',uid);
 }
 // 폰 알림을 눌러서 들어왔을 때: 해당 글(#play=) 또는 알림창(#notif) 열기
 function pushOpenUrl(url){
