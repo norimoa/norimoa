@@ -138,7 +138,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .rank .tr-av{width:26px;height:26px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;font-size:13px;color:#fff;overflow:hidden}
   .rank .tr-av img{width:100%;height:100%;object-fit:cover}
   .teacher-rank .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rank-note{font-size:11.5px;color:#a89a90;margin:-6px 0 8px}
   .poptags{display:flex;flex-wrap:wrap;gap:8px}
   .poptags span{background:var(--pink-bg);color:var(--pink-tx);font-size:12.5px;padding:6px 11px;border-radius:16px}
 
@@ -5440,7 +5439,6 @@ function renderTopTeachers(){
   window.__topT={}; top.forEach(t=>window.__topT[t.key]=t.post);
   const TEYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
   let html='<h4>🏆 이 달의 인기 선생님</h4>';
-  if(SB) html+=`<div class="rank-note">${new Date().getMonth()+1}월 조회수 기준</div>`;
   if(!top.length || top[0].score===0){ html+=`<div class="empty" style="padding:8px 0;font-size:12.5px">${SB?'이번 달 순위가 모이는 중이에요':'아직 순위가 모이는 중이에요'}</div>`; }
   else top.forEach((t,i)=>{
     const a=t.a||{};
