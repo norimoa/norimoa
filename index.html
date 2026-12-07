@@ -1875,12 +1875,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       </div>
     </div>
     <div class="panel" id="topTeachersPanel"></div>
-    <div class="panel" id="weekPopPanel">
-      <h4>🔥 이번 주 인기</h4>
-      <div class="rank" onclick="filterByLabel('채소')"><span class="n">1</span><span class="t">#채소</span><span class="h">♥ 3.8k</span></div>
-      <div class="rank" onclick="filterByLabel('얼음')"><span class="n">2</span><span class="t">#얼음</span><span class="h">♥ 4.2k</span></div>
-      <div class="rank" onclick="filterByLabel('수박 수영장')"><span class="n">3</span><span class="t">#수박 수영장</span><span class="h">♥ 5.2k</span></div>
-    </div>
   </aside>
 </div>
 
@@ -5409,17 +5403,6 @@ let _tripSub='';   // 체험학습 모아보기 세부 필터 (종류 또는 지
 const BROWSE_PAGE=10;             // 둘러보기 피드: 한 번에 보여줄 글 개수
 let _browseShown=BROWSE_PAGE;    // 현재까지 펼친 글 개수
 function showMoreBrowse(){ _browseShown+=BROWSE_PAGE; renderBrowseFeed(true); }
-function renderWeekPop(){
-  const panel=$('#weekPopPanel');if(!panel)return;
-  if(!SB)return; // 데모는 하드코딩 유지
-  const like={}; (window._dbPosts||[]).forEach(p=>(p.tags||[]).forEach(t=>{like[t]=(like[t]||0)+(p.like||0)+1;}));
-  const top=Object.keys(like).sort((a,b)=>like[b]-like[a]).slice(0,5);
-  let html='<h4>🔥 이번 주 인기</h4>';
-  if(!top.length){ html+='<div class="empty" style="padding:8px 0">아직 인기 태그가 없어요</div>'; }
-  else top.forEach((t,i)=>{ const sum=(window._dbPosts||[]).filter(p=>(p.tags||[]).includes(t)).reduce((a,p)=>a+(p.like||0),0);
-    html+=`<div class="rank" onclick="filterByLabel('${tagQ(t)}')"><span class="n">${i+1}</span><span class="t">#${esc(noSpace(t))}</span><span class="h">♥ ${sum.toLocaleString()}</span></div>`; });
-  panel.innerHTML=html;
-}
 /* 이 달의 인기 선생님: '이번 달(1일부터)' 조회수 합산 상위 5명 — 누적이 아님 (좋아요·댓글·저장 제외).
    loadEngagement가 글마다 p.monthViews로 계산. 달이 바뀌면 0부터 다시 시작.
    데모(서버 없음)에서는 날짜 정보가 없어 예시 글의 조회수로 보여 준다 */
@@ -5482,7 +5465,6 @@ function renderBrowse(){
   const tags = SB ? popularTags(10) : brTagList;
   tags.forEach(tag=>{const s=document.createElement('button');s.className='br-tag';s.textContent='#'+noSpace(tag);
     s.onclick=()=>filterByLabel(tag);tg.appendChild(s);});
-  renderWeekPop();
   renderTopTeachers();
   renderNoticeBar();
   renderBrowseFeed();
@@ -6095,8 +6077,8 @@ const catDrawer={
 };
 let catSectionCur='kinder';
 function openRank(){
-  const t=$('#topTeachersPanel'), w=$('#weekPopPanel');
-  $('#rankBody').innerHTML=(t?`<div class="panel">${t.innerHTML}</div>`:'')+(w?`<div class="panel">${w.innerHTML}</div>`:'');
+  const t=$('#topTeachersPanel');
+  $('#rankBody').innerHTML=(t?`<div class="panel">${t.innerHTML}</div>`:'');
   open_('rankOverlay');
 }
 function openCat(){catSectionCur='kinder';renderCatDrawer();open_('catOverlay');}
@@ -9927,7 +9909,7 @@ if(SB){
   // 실제 서비스 모드: 데모(예시) 데이터를 모두 비우고, DB에서 채워요.
   posts.length=0; followers.length=0; savedPosts=[]; notifications=[];
   for(let i=teachers.length-1;i>=0;i--) if(teachers[i].id!=='me') teachers.splice(i,1);
-  // 인기 섹션은 실제 데이터로 채워짐(renderBrowse/renderWeekPop) — 표시 유지
+  // 인기 섹션은 실제 데이터로 채워짐(renderBrowse) — 표시 유지
 }else{
   // 데모 모드(키 없음): 예시 데이터로 미리보기
   savedPosts=posts.filter(p=>['#얼음 구출 놀이','#수박 수영장','#물감 불기 그림','#가을 낙엽 콜라주'].includes(p.title));
