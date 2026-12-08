@@ -1487,7 +1487,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .rank-body .panel{box-shadow:none;border:1px solid #efe7e2}
   .br-sec{margin-bottom:20px}
   .br-sec h4{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:7px}
-  .br-date{color:var(--sub);font-size:12px;font-weight:400;margin-left:auto}
   .br-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
   .br-mini.three{grid-template-columns:repeat(3,1fr)}
   .br-mini.three.collapsed > *:nth-child(n+4){display:none}   /* 접힘: 한 줄(3개)만 */
@@ -1644,7 +1643,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
         <button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button>
       </div>
       <div class="br-sec" id="popularSec">
-        <h4>🔥 오늘의 인기놀이 <span class="br-date">7월 21일 기준</span></h4>
+        <h4>🔥 오늘의 인기놀이</h4>
         <div class="br-mini three" id="brPopular"></div>
         <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
@@ -5478,7 +5477,6 @@ function renderBrowse(){
     else pop.innerHTML = _postsLoading
       ? '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>'
       : '<div class="empty" style="grid-column:1/-1">아직 인기 놀이가 없어요</div>';
-    const dl=document.querySelector('#popularSec .br-date'); if(dl){const d=new Date();dl.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 기준 · 최근 7일`;}
   } else {
     brPopular.slice(0,6).forEach(c=>pop.appendChild(miniCard(c)));
   }
