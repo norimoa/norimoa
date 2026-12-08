@@ -4012,9 +4012,12 @@ function linkifyTags(text, extraTags){
 /* 피드용 본문 미리보기: 앞 몇 줄만 + 더보기 */
 // 미리보기에서는 '크게' 표시한 글자도 같은 크기로 (글자 크기 마커만 제거, 색상은 유지)
 function stripSizeMarks(s){ return String(s||'').replace(/⟦s=\d{1,3}⟧/g,'').replace(/⟦\/s⟧/g,''); }
-/* 본문을 안 쓰고 올린 글인지: 본문이 비었거나, 올릴 때 자동으로 채워진 문구('[5세] 누리과정…' / '새로 올린 놀이예요.')뿐인 경우 */
+/* 본문을 안 쓰고 올릴 때 본문 자리에 대신 채우는 문구 = 제목 그대로 (앞의 # 제외) */
+function titleAsBody(title){ return String(title||'').replace(/^#/,'').trim(); }
+/* 본문을 안 쓰고 올린 글인지: 본문이 비었거나, 올릴 때 자동으로 채워진 문구(제목과 같은 문구 / '[5세] 누리과정…' / 예전 글의 '새로 올린 놀이예요.')뿐인 경우 */
 function isAutoBody(p, raw){
   raw=String(raw||'').trim(); if(!raw) return true;
+  if(raw===titleAsBody(p&&p.title)) return true;
   const rest=raw.replace(/^\[[^\]\n]*\]\s*/,'');
   if(rest==='새로 올린 놀이예요.') return true;
   const nuri=p.nuri||[]; if(!rest || !nuri.length) return false;
@@ -4460,7 +4463,9 @@ async function openEdit(){
   _editPost=p;
   _editImages=imagesOf(p).map(im=>({img:im.img,thumb:im.thumb,thumbSrc:im.img,desc:im.desc||'',env:im.env===true,cover:im.cover===true,spots:(im.spots||[]).map(s=>({...s})),parts:(im.parts&&im.parts.length>1)?im.parts.slice():undefined}));
   $('#pTitle').value=(p.title||'').replace(/^#/,'');
-  { const _pt=parseTrip(p.desc||''); $('#pBody').innerHTML=marksToRich(_pt.body||''); _tripVals=_pt.trip?{cat:_pt.trip.cat, vals:Object.assign({}, _pt.trip.vals)}:null;
+  { const _pt=parseTrip(p.desc||''); const _tb=titleAsBody(p.title);
+    if(_tb && stripFmt(_pt.body||'').trim()===_tb) _pt.body=(_pt.body||'').replace(_tb,'');
+    $('#pBody').innerHTML=marksToRich(_pt.body||''); _tripVals=_pt.trip?{cat:_pt.trip.cat, vals:Object.assign({}, _pt.trip.vals)}:null;
     const _ts=$('#tripSec'); if(_ts){ _ts.innerHTML=''; _ts.style.display='none'; } }   // 예전 글의 정보표 DOM 잔상 제거(안 그러면 다른 글 값이 덮어써짐)
   sel={age:p.age||'선택 안함', nuri:new Set(p.nuri||[]), cat:new Set(catLabelsToKeys(p.categories||[])), tags:[...(p.tags||[])]};
   _postPriv=!!p.priv; { const pc=$('#postPrivChk'); if(pc)pc.checked=_postPriv; }   // '나만 보기' 상태 불러오기
@@ -4752,7 +4757,8 @@ async function saveEdit(){
   _publishing=true; showUploading(true,'수정 내용을 저장하는 중이에요…');
   try{
   const title=$('#pTitle').value.trim()||'놀이';
-  const body=richToMarks($('#pBody')) + buildTripTag() + buildFlowTag();
+  const _bodyTxt=richToMarks($('#pBody'));
+  const body=(stripFmt(_bodyTxt).trim() ? _bodyTxt : titleAsBody(title)) + buildTripTag() + buildFlowTag();
   syncBodyTags(true);
   const catLabels=[...sel.cat].map(k=>k.split('::')[1]);          // 카테고리(띄어쓰기 유지)
   const photoTags=_editImages.flatMap(im=>extractHashtags(im.desc,true));   // 사진 설명 속 해시태그도 수집
@@ -9825,7 +9831,7 @@ async function publishPost(){
   }));
   const coverI=coverIndexOf(photos);              // 대표사진 위치(지정 안 하면 첫 사진)
   images.forEach((im,k)=>im.cover=(k===coverI));  // 순서는 그대로 두고 대표사진만 표시
-  const topDesc = (body || `${sel.age!=='선택 안함'?'['+String(sel.age).replace(/,/g,'·')+'] ':''}${[...sel.nuri].join(', ')||'새로 올린 놀이예요.'}`) + buildTripTag() + buildFlowTag();
+  const topDesc = (body || (sel.nuri.size ? `${sel.age!=='선택 안함'?'['+String(sel.age).replace(/,/g,'·')+'] ':''}${[...sel.nuri].join(', ')}` : titleAsBody(title))) + buildTripTag() + buildFlowTag();
 
   // ── 실제 저장(Supabase) ─────────────────────────────
   if(SB && authUser){
