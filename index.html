@@ -3672,18 +3672,18 @@ async function loadEngagement(){
     recent('likes','post_id'), recent('comments','post_id'), recent('post_views','post_id'), recent('post_saves','post_id')
   ]);
   // wk = 최근 7일 반응 점수(글 인기순): 좋아요·저장 3점, 댓글 2점, 조회 1점 (전체 인기 점수와 같은 비중)
-  // mv = 이번 달 1일부터의 조회수 (이 달의 인기 선생님)
-  const wk={}, mv={};
+  // mv = 이번 달 1일부터의 조회수 (이 달의 인기 선생님), wv = 최근 7일 조회수 (둘러보기 위쪽 인기 카드)
+  const wk={}, mv={}, wv={};
   const addRecent=(rows,w)=>rows.forEach(r=>{ const ts=r.created_at?new Date(r.created_at).getTime():0; if(ts>=since) wk[r.post_id]=(wk[r.post_id]||0)+w; });
   addRecent(RL,3); addRecent(RS,3); addRecent(RC,2); addRecent(RV,1);
-  RV.forEach(r=>{ if(r.created_at && new Date(r.created_at).getTime()>=+monthStart) mv[r.post_id]=(mv[r.post_id]||0)+1; });
+  RV.forEach(r=>{ const ts=r.created_at?new Date(r.created_at).getTime():0; if(ts>=+monthStart) mv[r.post_id]=(mv[r.post_id]||0)+1; if(ts>=since) wv[r.post_id]=(wv[r.post_id]||0)+1; });
   L.forEach(r=>{like[r.post_id]=(like[r.post_id]||0)+1; if(authUser&&r.user_id===authUser.id)mine.add(r.post_id);});
   C.forEach(r=>cmt[r.post_id]=(cmt[r.post_id]||0)+1);
   V.forEach(r=>view[r.post_id]=(view[r.post_id]||0)+1);
   S.forEach(r=>sv[r.post_id]=(sv[r.post_id]||0)+1);
   D.forEach(r=>dl[r.url]=(dl[r.url]||0)+1);
   window._dlCounts=dl; // 첨부파일별 다운로드(받은 사람) 수
-  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;p.monthViews=mv[p.id]||0;});
+  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;p.monthViews=mv[p.id]||0;p.weekViews=wv[p.id]||0;});
 }
 /* ── 폰으로 알림 받기 (웹 푸시) ──
    서버 준비(Supabase의 push 함수 + supabase/push.sql)가 끝나기 전에는 스위치가 아예 보이지 않아요 */
@@ -5472,13 +5472,13 @@ function renderBrowse(){
   renderIssues();
   const pop=$('#brPopular');pop.innerHTML='';
   if(SB){
-    // 카드에 보이는 숫자(조회수)와 순서가 맞도록 조회수 많은 순. 조회수가 같으면 최근 7일 반응 → 전체 인기 순 (2줄 = 6장까지)
+    // 최근 7일 조회수 많은 순 (카드에 보이는 숫자도 최근 7일 조회수). 같으면 최근 7일 반응 → 전체 조회수 순 (2줄 = 6장까지)
     const top=(window._dbPosts||[]).filter(canSeePost).filter(p=>!isTripPost(p)).sort(byViewsDesc).slice(0,6);
     if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p)));
     else pop.innerHTML = _postsLoading
       ? '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>'
       : '<div class="empty" style="grid-column:1/-1">아직 인기 놀이가 없어요</div>';
-    const dl=document.querySelector('#popularSec .br-date'); if(dl){const d=new Date();dl.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 기준`;}
+    const dl=document.querySelector('#popularSec .br-date'); if(dl){const d=new Date();dl.textContent=`${d.getMonth()+1}월 ${d.getDate()}일 기준 · 최근 7일`;}
   } else {
     brPopular.slice(0,6).forEach(c=>pop.appendChild(miniCard(c)));
   }
@@ -5521,7 +5521,7 @@ function renderIssues(){
   }
   const rec=$('#brRecommend');rec.innerHTML='';
   if(matches.length){
-    matches.slice().sort(byViewsDesc).slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 조회수 많은 순으로 최대 6장(2줄)까지
+    matches.slice().sort(byViewsDesc).slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 최근 7일 조회수 많은 순으로 최대 6장(2줄)까지
   }else if(_postsLoading){
     rec.innerHTML='<div class="placeholder loading-ph" style="grid-column:1/-1"><div class="ld-spin"></div>놀이를 불러오는 중이에요…<br><span class="ld-sub">잠시만 기다려 주세요 🌿</span></div>';
   }else{
@@ -5775,7 +5775,10 @@ async function toggleIssuePost(pid){
 // 둘러보기 위쪽 작은 카드('요즘 인기주제'·'오늘의 인기놀이') 아래 숫자: 하트 수 대신 조회수(눈 아이콘)
 const MINI_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function viewsNum(p){ return parseInt(String((p&&p.views)||'0').replace(/[^\d]/g,''),10)||0; }
-function byViewsDesc(a,b){ return (viewsNum(b)-viewsNum(a)) || ((b.week||0)-(a.week||0)) || (popScore(b)-popScore(a)); }
+// 둘러보기 위쪽 인기 카드의 기준 = 최근 7일 조회수 (데모는 날짜 정보가 없어 전체 조회수)
+function recentViews(p){ return SB ? ((p&&p.weekViews)||0) : viewsNum(p); }
+// 최근 7일 조회수 많은 순. 같으면 최근 7일 반응 → 전체 조회수 → 전체 인기 순
+function byViewsDesc(a,b){ return (recentViews(b)-recentViews(a)) || ((b.week||0)-(a.week||0)) || (viewsNum(b)-viewsNum(a)) || (popScore(b)-popScore(a)); }
 function miniViews(n){ return `<div class="mlike">${MINI_EYE}${(parseInt(String(n||'0').replace(/[^\d]/g,''),10)||0).toLocaleString()}</div>`; }
 function miniCard(c){
   const el=document.createElement('div');el.className='mini-card';
@@ -5800,7 +5803,7 @@ async function editCaption(p){
 }
 function miniCardPost(p){
   const el=document.createElement('div');el.className='mini-card';
-  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(p.views)}`;
+  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(recentViews(p))}`;
   el.onclick=()=>openPost(p);
   if(isAdmin()&&p.id){ const ce=el.querySelector('.cap-edit'); if(ce)ce.onclick=(e)=>{e.stopPropagation();editCaption(p);}; }
   return el;
