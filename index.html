@@ -5139,7 +5139,7 @@ function renderComments(p){
         <button class="reply-btn" onclick="replyToReply(${ci},${ri})">${ICO.reply} 답글</button></div></div>`).join('');
     const el=document.createElement('div');el.className='cmt-row';
     el.innerHTML=`<div class="av" style="${avStyle(c)}">${avInner(c)}</div>
-      <div class="cb"><b>${c.name}</b><span class="when">${c.when}</span><p>${esc(c.text)}</p>
+      <div class="cb"><b>${esc(c.name)}</b><span class="when">${c.when}</span><p>${esc(c.text)}</p>
         <button class="reply-btn" onclick="toggleReply(${ci})">${ICO.reply} 답글</button>
         ${canDelComment(c)?`<button class="cmt-del" onclick="delComment(${ci})" title="댓글 삭제">${ICO.trash} 삭제</button>`:''}
         <div class="replies">${replies}</div>
@@ -5156,16 +5156,29 @@ function mentionHtml(text,names){
   return n ? `<span class="mention">@${esc(n)}</span>${esc(t.slice(n.length+1))}` : esc(t);
 }
 /* 내가 쓴 댓글/답글인지 (실모드: 내 user_id / 데모: mine 플래그) */
-function canDelComment(c){ return SB ? !!(authUser && c && c.userId===authUser.id) : !!(c && c.mine); }
+function isMyComment(c){ return SB ? !!(authUser && c && c.userId===authUser.id) : !!(c && c.mine); }
+/* 삭제 버튼을 보여줄지: 내가 쓴 것 + 관리자는 모든 댓글·답글 */
+function canDelComment(c){ return isMyComment(c) || (!!c && isAdmin()); }
+/* 서버에서 댓글(들)을 지우고, 실제로 지워진 개수를 돌려준다 (권한이 없으면 오류 없이 0개가 지워지므로 개수로 확인) */
+async function deleteCommentRows(ids){
+  ids=(ids||[]).filter(Boolean); if(!ids.length) return 0;
+  try{ const {data,error}=await SB.from('comments').delete().in('id',ids).select('id'); if(error) return 0; return (data||[]).length; }catch(e){ return 0; }
+}
+/* 관리자가 남의 댓글을 지울 때는 한 번 더 확인 */
+function confirmAdminDel(c, what){ return isMyComment(c) || confirm(`관리자 권한으로 ${c.name||'선생님'}님의 ${what}을 삭제할까요?\n삭제하면 되돌릴 수 없어요.`); }
 /* 댓글+답글 전체 개수 (카드에 뜨는 💬 숫자용) */
 function commentCount(p){ let n=(p.comments||[]).length; (p.comments||[]).forEach(c=>n+=(c.replies||[]).length); return n; }
 async function delComment(ci){
   const p=_currentPost; if(!p||!p.comments)return;
   const c=p.comments[ci]; if(!c||!canDelComment(c))return;
+  if(!confirmAdminDel(c,'댓글'))return;
   if(SB){
     if(!authUser)return;
-    try{ await SB.from('comments').delete().eq('id',c.id); }catch(e){}
+    // 관리자가 지울 때는 딸린 답글도 함께 지운다 (댓글만 지우면 답글이 화면에 안 보인 채 서버에 남음)
+    if(isAdmin() && (c.replies||[]).length) await deleteCommentRows(c.replies.map(r=>r.id));
+    const n=await deleteCommentRows([c.id]);
     await loadComments(p); p.cmt=commentCount(p);
+    if(!n){ renderComments(p); toast(isMyComment(c)?'댓글을 삭제하지 못했어요. 잠시 후 다시 해 주세요':'삭제하지 못했어요. 관리자 삭제 권한 설정이 필요해요'); return; }
   }else{
     p.comments.splice(ci,1); p.cmt=commentCount(p);
   }
@@ -5174,10 +5187,12 @@ async function delComment(ci){
 async function delReply(ci,ri){
   const p=_currentPost; if(!p||!p.comments)return;
   const c=p.comments[ci]; if(!c)return; const rp=(c.replies||[])[ri]; if(!rp||!canDelComment(rp))return;
+  if(!confirmAdminDel(rp,'답글'))return;
   if(SB){
     if(!authUser)return;
-    try{ await SB.from('comments').delete().eq('id',rp.id); }catch(e){}
+    const n=await deleteCommentRows([rp.id]);
     await loadComments(p); p.cmt=commentCount(p);
+    if(!n){ renderComments(p); toast(isMyComment(rp)?'답글을 삭제하지 못했어요. 잠시 후 다시 해 주세요':'삭제하지 못했어요. 관리자 삭제 권한 설정이 필요해요'); return; }
   }else{
     c.replies.splice(ri,1); p.cmt=commentCount(p);
   }
