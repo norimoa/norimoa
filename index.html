@@ -828,7 +828,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .imgr-posts-h{font-size:12.5px;font-weight:800;color:#8a7a6f}
   .imgr-posts-h span{font-weight:600;color:var(--sub)}
   .imgr-post{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 8px;border:1px solid #f0e6e0;border-radius:10px;background:#fffdfc}
-  .imgr-post.over{opacity:.55}
+  .imgr-post .no.auto{width:auto;padding:2px 6px;border-radius:8px;background:#fdeee9;color:#c0604d;font-size:10.5px}
   .imgr-post .no{width:18px;flex:0 0 auto;color:#8a7a6f;font-size:12px;font-weight:700;text-align:center}
   .imgr-post img,.imgr-post .ph{width:36px;height:36px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:#f6ddd8}
   .imgr-post .tt{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2341,7 +2341,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   <div class="modal" style="max-width:560px;max-height:90vh;display:flex;flex-direction:column">
     <div class="modal-head"><b>🛠 오늘의 이슈 관리</b><button class="x" onclick="close_('issueMgrOverlay')">×</button></div>
     <div class="up-body">
-      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">이슈(카테고리)를 만들고, 각 이슈에 보여줄 놀이 글을 직접 골라 넣을 수 있어요. 보이는 순서는 아래 '보이는 순서'에서 화살표로 바꿀 수 있어요.</p>
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">이슈(카테고리)를 만들고, 각 이슈에 보여줄 놀이 글을 직접 골라 넣을 수 있어요. 이슈를 만든 뒤에 새로 올라온 관련 놀이(예: '겨울')는 자동으로 함께 들어와요. 보이는 순서는 아래 '보이는 순서'에서 화살표로 바꿀 수 있어요.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
         <input id="newIssueIcon" placeholder="아이콘(예: 🎨)" maxlength="4" style="width:90px;border:1px solid #e7dcd6;border-radius:10px;padding:10px;font-family:inherit;background:#fafafb;text-align:center">
         <input id="newIssueLabel" placeholder="이슈 이름 (예: 이달의 미술놀이)" style="flex:1;min-width:150px;border:1px solid #e7dcd6;border-radius:10px;padding:10px;font-family:inherit;background:#fafafb">
@@ -3522,7 +3522,7 @@ async function loadDbPosts(){
       :[{img:row.image_url,desc:row.description||'',spots:row.spots||[]}];
     return {
       db:true, _full:true, id:row.id, user_id:row.user_id, emoji:'🎨', priv:!!row.is_private,
-      title:row.title||'놀이', date:fmtDate(row.created_at),
+      title:row.title||'놀이', date:fmtDate(row.created_at), createdTs:(row.created_at?+new Date(row.created_at):0)||0,
       desc:row.description||'', img:row.image_url, images:imgs, video:row.video_url||'',
       tags:row.tags||[], views:'0', like:0, cmt:0, liked:false, comments:[],
       age:row.age, nuri:row.nuri||[], categories:row.categories||[], attachments:row.attachments||[], refs:row.refs||[],
@@ -5514,6 +5514,9 @@ function renderIssues(){
   if(iss.admin){
     const byId={}; allPosts().forEach(p=>{if(p.id)byId[p.id]=p;});
     matches=(iss.postIds||[]).map(id=>byId[id]).filter(Boolean);
+    // + 이 주제를 만든 뒤 올라온 관련 놀이(자동). 아래에서 조회수 순 6개 안에 들면 보임
+    const row=(window._adminIssues||[]).find(a=>a.id===iss.id);
+    if(row) matches=matches.concat(issueAutoPosts(row));
   }else{
     matches=allPosts().filter(p=>{ if(isTripPost(p)) return false; const bag=(p.tags||[]).concat(p.categories||[]);return (iss.tags||[]).some(x=>bag.includes(x));});
   }
@@ -5600,7 +5603,57 @@ async function restoreDefaultIssue(label){
   try{ await saveHiddenIssues((window._hiddenIssues||[]).filter(x=>x.label!==label)); renderIssueMgr(); renderIssues(); toast(`'${label}' 기본 이슈를 다시 보이게 했어요`);
   }catch(e){ toast('복원 실패: '+(e.message||e)); }
 }
-async function loadFeaturedIssues(){ if(!SB){window._adminIssues=[];return;} loadHiddenIssues(); loadIssueOrder().then(()=>{ try{ renderIssues(); }catch(e){} }); try{const {data}=await SB.from('featured_issues').select('*').order('sort',{ascending:true}).order('created_at',{ascending:true}); window._adminIssues=data||[];}catch(e){window._adminIssues=[];} }
+/* ===== 직접 만든 주제에 '관련 놀이' 자동으로 넣기 =====
+   관리자가 주제(예: '겨울')를 만들면, 그 뒤에 새로 올라온 글 가운데 주제 이름의 낱말이
+   제목·태그·카테고리에 들어 있는 글이 자동으로 그 주제에 함께 들어간다.
+   (메인에는 직접 담은 글과 합쳐 최근 7일 조회수 많은 순으로 6개까지만 보임)
+   관리자가 자동으로 들어온 글을 빼면 site_config 'issue_auto_off'에 기억해 다시 들어오지 않는다 */
+const ISSUE_STOP=new Set(['놀이','주','달','것','및','활동','특집','주제','모음','제철','시즌','이번','이달','이달의','이번달','오늘','오늘의','요즘','인기','추천','관련','우리','함께','하는','하기','모아보기','best','BEST']);
+function issueKeywords(label){
+  const out=[];
+  String(label||'').split(/[\s·,\/&+()\[\]~\-]+/).forEach(w=>{
+    w=w.replace(/[^0-9A-Za-z가-힣]/g,'').toLowerCase();
+    if(w.length>=4 && w.endsWith('놀이')) w=w.slice(0,-2);   // '겨울놀이' → '겨울' ('물놀이'처럼 짧은 말은 그대로)
+    if(w && !ISSUE_STOP.has(w) && !out.includes(w)) out.push(w);
+  });
+  return out;
+}
+function issueAutoMatch(p, kws){
+  if(!p || !kws.length) return false;
+  const bag=(p.tags||[]).concat(p.categories||[]).map(x=>noSpace(x).replace(/^#/,'').toLowerCase());
+  const title=noSpace(p.title).toLowerCase();
+  // 한 글자 낱말('봄','눈')은 '돌봄'·'눈높이' 같은 말에 잘못 걸리지 않게 태그·카테고리가 딱 맞을 때만
+  return kws.some(k=> k.length>=2 ? (bag.some(b=>b.includes(k)) || title.includes(k)) : bag.includes(k));
+}
+/* 이 글이 (직접 담지 않아도) 이 주제에 자동으로 들어올 글인지 */
+function issueWouldAuto(a, p){
+  const t0=a&&a.created_at ? +new Date(a.created_at) : 0;
+  if(!t0 || !p || !p.db || !p.id || !((p.createdTs||0)>t0)) return false;   // 주제를 만든 '뒤'에 올라온 글만
+  if(isTripPost(p) || !canSeePost(p)) return false;
+  return issueAutoMatch(p, issueKeywords(a.label));
+}
+function issueAutoPosts(a){
+  if(!a || !issueKeywords(a.label).length) return [];
+  const manual=new Set(a.post_ids||[]), off=new Set((window._issueAutoOff||{})[a.id]||[]);
+  return (window._dbPosts||[]).filter(p=>!manual.has(p.id) && !off.has(p.id) && issueWouldAuto(a,p));
+}
+window._issueAutoOff={};   // {주제 id: [자동에서 뺀 글 id, ...]}
+async function loadIssueAutoOff(){ if(!SB)return; try{ const {data}=await SB.from('site_config').select('value').eq('key','issue_auto_off').maybeSingle(); const m=data&&data.value&&data.value.map; window._issueAutoOff=(m&&typeof m==='object'&&!Array.isArray(m))?m:{}; }catch(e){} }
+async function saveIssueAutoOff(map){
+  const {error}=await SB.from('site_config').upsert({key:'issue_auto_off', value:{map}, updated_at:new Date().toISOString()},{onConflict:'key'});
+  if(error) throw error;
+}
+/* 자동으로 들어온 글을 이 주제에서 빼기(on=false) / 다시 들어오게 하기(on=true). 화면은 바로 바꾸고, 저장에 실패하면 되돌림 */
+async function setIssueAuto(id, pid, on, quiet){
+  if(!isAdmin()) return;
+  const prev=window._issueAutoOff||{}, cur=(prev[id]||[]).filter(x=>x!==pid);
+  const next=Object.assign({}, prev); if(!on) cur.push(pid);
+  if(cur.length) next[id]=cur; else delete next[id];
+  window._issueAutoOff=next; renderIssueMgr(); renderIssues();
+  try{ await saveIssueAutoOff(next); if(!quiet) toast(on?'다시 자동으로 들어오게 했어요':'이 주제에서 뺐어요'); }
+  catch(e){ window._issueAutoOff=prev; renderIssueMgr(); renderIssues(); toast('저장 실패: '+(e.message||e)); }
+}
+async function loadFeaturedIssues(){ if(!SB){window._adminIssues=[];return;} loadHiddenIssues(); loadIssueOrder().then(()=>{ try{ renderIssues(); }catch(e){} }); const offP=loadIssueAutoOff(); try{const {data}=await SB.from('featured_issues').select('*').order('sort',{ascending:true}).order('created_at',{ascending:true}); await offP; window._adminIssues=data||[];}catch(e){window._adminIssues=[];} }
 let _issuePickId=null;
 function openIssueMgr(){ if(!isAdmin())return; renderIssueMgr(); open_('issueMgrOverlay'); }
 function renderIssueMgr(){
@@ -5626,13 +5679,14 @@ function renderIssueMgr(){
   if(!list.length){ const e=document.createElement('div'); e.className='empty'; e.style.cssText='padding:8px 4px'; e.textContent='아직 만든 이슈가 없어요. 위에서 추가하거나, 아래 기본 이슈를 가져와 편집하세요.'; box.appendChild(e); }
   list.forEach(a=>{
     const el=document.createElement('div'); el.className='imgr-item';
+    const kws=issueKeywords(a.label), autos=issueAutoPosts(a).sort(byViewsDesc);
     el.innerHTML=`<div class="imgr-edit">
         <input class="imgr-ic" value="${esc(a.icon||'📌')}" maxlength="4">
         <input class="imgr-lb" value="${esc(a.label||'')}">
         <button class="fa-btn" data-act="save">저장</button>
       </div>
       <div class="imgr-acts">
-        <span class="imgr-cnt">글 ${(a.post_ids||[]).length}개</span>
+        <span class="imgr-cnt">글 ${(a.post_ids||[]).length}개${autos.length?` · 자동 ${autos.length}개`:''}</span>
         <button class="fa-btn" data-act="pick">＋ 글 고르기</button>
         <button class="fa-btn imgr-del" data-act="del">삭제</button>
       </div>`;
@@ -5641,9 +5695,9 @@ function renderIssueMgr(){
     if(ids.length){
       const byId={}; allPosts().forEach(p=>{ if(p.id)byId[p.id]=p; });
       const pl=document.createElement('div'); pl.className='imgr-posts';
-      pl.innerHTML=`<div class="imgr-posts-h">담은 놀이 순서 <span>· 메인에는 위에서부터 ${Math.min(6,ids.length)}개까지 보여요</span></div>`;
+      pl.innerHTML=`<div class="imgr-posts-h">직접 담은 놀이 <span>· 메인에는 최근 7일 조회수 많은 순으로 6개까지 보여요</span></div>`;
       ids.forEach((pid,i)=>{
-        const p=byId[pid], r=document.createElement('div'); r.className='imgr-post'+(i>=6?' over':'');
+        const p=byId[pid], r=document.createElement('div'); r.className='imgr-post';
         let th=''; try{ th=p?coverThumb(p):''; }catch(e){}
         r.innerHTML=`<span class="no">${i+1}</span>`+
           (th?`<img src="${th}" alt="">`:'<span class="ph"></span>')+
@@ -5656,6 +5710,23 @@ function renderIssueMgr(){
         pl.appendChild(r);
       });
       el.appendChild(pl);
+    }
+    // 자동으로 들어온 글 (주제를 만든 뒤 올라온 관련 놀이) — ✕로 빼면 다시 들어오지 않음
+    if(kws.length){
+      const pa=document.createElement('div'); pa.className='imgr-posts';
+      const kwTxt=kws.map(k=>`'${esc(k)}'`).join('·');
+      pa.innerHTML=`<div class="imgr-posts-h">자동으로 들어온 놀이 <span>· ${kwTxt} 관련 놀이가 새로 올라오면 자동으로 들어와요 (조회수 순 6개 안에 들면 메인에 보여요)</span></div>`;
+      autos.slice(0,30).forEach(p=>{
+        const r=document.createElement('div'); r.className='imgr-post';
+        let th=''; try{ th=coverThumb(p); }catch(e){}
+        r.innerHTML=`<span class="no auto">자동</span>`+
+          (th?`<img src="${th}" alt="">`:'<span class="ph"></span>')+
+          `<span class="tt">${esc((p.title||'놀이').replace(/^#/,''))}</span>`+
+          `<button class="imgr-mv imgr-out" aria-label="이 주제에서 빼기" title="이 주제에서 빼기">✕</button>`;
+        r.querySelector('.imgr-out').onclick=()=>setIssueAuto(a.id, p.id, false);
+        pa.appendChild(r);
+      });
+      el.appendChild(pa);
     }
     el.querySelector('[data-act=save]').onclick=()=>renameFeaturedIssue(a.id, el.querySelector('.imgr-ic').value, el.querySelector('.imgr-lb').value);
     el.querySelector('[data-act=pick]').onclick=()=>openIssuePick(a.id);
@@ -5704,7 +5775,9 @@ function moveIssuePost(id, i, d){
 }
 function removeIssuePost(id, pid){
   const a=(window._adminIssues||[]).find(x=>x.id===id); if(!a)return;
+  const p=(window._dbPosts||[]).find(x=>x.id===pid);
   saveIssuePostIds(id, (a.post_ids||[]).filter(x=>x!==pid));
+  if(p && issueWouldAuto(a,p)) setIssueAuto(id, pid, false, true);   // 자동으로 다시 들어오지 않게
   toast('이 주제에서 뺐어요');
 }
 async function renameFeaturedIssue(id, icon, label){
@@ -5734,6 +5807,7 @@ async function addFeaturedIssue(){
 async function deleteFeaturedIssue(id){
   if(!isAdmin())return;
   try{const {error}=await SB.from('featured_issues').delete().eq('id',id); if(error)throw error;
+    if((window._issueAutoOff||{})[id]){ const m=Object.assign({},window._issueAutoOff); delete m[id]; try{ await saveIssueAutoOff(m); }catch(e){} }
     await loadFeaturedIssues(); renderIssueMgr(); renderIssues(); toast('이슈를 삭제했어요');
   }catch(e){toast('삭제 실패: '+(e.message||e));}
 }
@@ -5768,6 +5842,7 @@ async function toggleIssuePost(pid){
   const arr=[...ids];
   try{const {error}=await SB.from('featured_issues').update({post_ids:arr}).eq('id',a.id); if(error)throw error;
     a.post_ids=arr; renderIssuePick(); renderIssueMgr(); renderIssues();
+    if(ids.has(pid) && ((window._issueAutoOff||{})[a.id]||[]).includes(pid)) setIssueAuto(a.id, pid, true, true);   // 다시 고른 글은 '뺀 글' 기록에서 지움
   }catch(e){toast('저장 실패: '+(e.message||e));}
 }
 // 둘러보기 위쪽 작은 카드('요즘 인기주제'·'오늘의 인기놀이') 아래 숫자: 하트 수 대신 조회수(눈 아이콘)
