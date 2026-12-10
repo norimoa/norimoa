@@ -2828,16 +2828,19 @@ function snapScreen(){
   return sn;
 }
 /* 열린 창들을 닫고, 그 창들이 만든 기록 개수를 돌려줌 (기록은 아직 그대로) */
-function _closeLayeredOverlays(){
+function _ovScrolls(e){ const out=[]; try{ [e, ...e.querySelectorAll('*')].forEach((x,i)=>{ if(x.scrollTop>0) out.push([i,x.scrollTop]); }); }catch(_){} return out; }
+function _closeLayeredOverlays(keep){   // keep(배열)을 주면, 다시 열 수 있는 창(re 있음)을 아래→위 순서로 담아 줌
   let n=0;
-  while(_layers.length && _layers[_layers.length-1].k==='o'){ const L=_layers.pop(); const e=document.getElementById(L.id); if(e)e.classList.remove('on'); n++; }
+  while(_layers.length && _layers[_layers.length-1].k==='o'){ const L=_layers.pop(); const e=document.getElementById(L.id);
+    if(e){ if(keep && L.re && e.classList.contains('on')) keep.unshift({id:L.id, re:L.re, sc:_ovScrolls(e)}); e.classList.remove('on'); } n++; }
   document.querySelectorAll('.overlay.on').forEach(o=>o.classList.remove('on'));
   return n;
 }
 /* 새 화면으로 가기 직전에 호출: 지금 화면을 기록해 둠 (열린 창의 기록 자리는 물려받음) */
 function navPush(){
-  const sn=snapScreen();
-  const reuse=_closeLayeredOverlays();
+  const sn=snapScreen(), ov=[];
+  const reuse=_closeLayeredOverlays(ov);
+  if(ov.length) sn.ov=ov;   // 열려 있던 프로필·폴더 창 → 뒤로 왔을 때 다시 열어 줌
   if(reuse>0){ _layers.push({k:'n',s:sn}); _consume(reuse-1); }
   else _pushLayer({k:'n',s:sn});
 }
@@ -2870,18 +2873,26 @@ function restoreScreen(sn){
   window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y),120);
   return true;
 }
+/* 글로 가기 전에 열려 있던 창들을 같은 내용·같은 스크롤 위치로 다시 엶 */
+function _reopenOverlays(list){
+  (list||[]).forEach(o=>{ try{ o.re(); }catch(e){ return; }
+    const e=document.getElementById(o.id); if(!e||!o.sc||!o.sc.length) return;
+    const put=()=>{ try{ const all=[e, ...e.querySelectorAll('*')]; o.sc.forEach(([i,y])=>{ if(all[i]) all[i].scrollTop=y; }); }catch(_){} };
+    put(); requestAnimationFrame(put); setTimeout(put,150); });
+}
 /* 기록 하나만큼 뒤로 (history는 이미 한 칸 뒤로 간 상태) */
 function _handleBack(){
   // 기록 없이 열린 창(글쓰기 등)이 떠 있으면 그것만 닫고, 소모된 기록은 다시 채워 둠
   const stray=[...document.querySelectorAll('.overlay.on')].filter(o=>!_layers.some(L=>L.k==='o'&&L.id===o.id));
   if(stray.length){ stray[stray.length-1].classList.remove('on'); if(_layers.length) _histPush(); return; }
-  let popped=0, acted=false;
+  let popped=0, acted=false, reopen=null;
   while(_layers.length){
     const L=_layers.pop(); popped++;
     if(L.k==='o'){ const e=document.getElementById(L.id); if(e && e.classList.contains('on')){ e.classList.remove('on'); acted=true; break; } }
-    else if(restoreScreen(L.s)){ acted=true; break; }
+    else if(restoreScreen(L.s)){ acted=true; reopen=L.s.ov; break; }
   }
   _consume(popped-1);
+  if(reopen) _reopenOverlays(reopen);
   if(!acted && !['browse','sub','comm','my'].includes(curViewId())) go('browse');
 }
 window.addEventListener('popstate', function(){
@@ -2889,7 +2900,11 @@ window.addEventListener('popstate', function(){
   _handleBack();                                  // 기기·브라우저 뒤로가기 → 한 단계 뒤로
 });
 let _overlayOpenTs=0, _overlayOpenId='';
-function open_(id){ const e=document.getElementById(id); if(!e)return; const was=e.classList.contains('on'); e.classList.add('on'); _overlayOpenTs=Date.now(); _overlayOpenId=id; if(!was)_pushLayer({k:'o',id}); }
+/* re: 이 창을 같은 내용으로 다시 여는 함수(선택). 글을 보고 '뒤로' 왔을 때 열려 있던 프로필·폴더 창을 되살리는 데 씀 */
+function open_(id, re){ const e=document.getElementById(id); if(!e)return; const was=e.classList.contains('on'); e.classList.add('on'); _overlayOpenTs=Date.now(); _overlayOpenId=id;
+  if(!was) _pushLayer({k:'o',id,re:re||null});
+  else { for(let k=_layers.length-1;k>=0;k--){ const L=_layers[k]; if(L.k==='o'&&L.id===id){ L.re=re||null; break; } } }   // 이미 열린 창을 다른 내용으로 다시 그린 경우
+}
 function close_(id){ const e=document.getElementById(id); if(!e)return; const was=e.classList.contains('on'); e.classList.remove('on'); if(!was)return;
   const top=_layers[_layers.length-1];
   if(top && top.k==='o' && top.id===id){ _layers.pop(); _consume(1); }   // 맨 위 창이면 그 기록도 지움 (중간 창은 다음 뒤로가기 때 건너뜀)
@@ -2902,7 +2917,7 @@ function swapOverlay(fromId, toId){
   const held=!!(f && f.classList.contains('on') && top && top.k==='o' && top.id===fromId);   // from의 기록을 그대로 물려받음
   if(f) f.classList.remove('on');
   if(t){ const was=t.classList.contains('on'); t.classList.add('on'); _overlayOpenTs=Date.now(); _overlayOpenId=toId;
-    if(held) top.id=toId; else if(!was) _pushLayer({k:'o',id:toId}); }
+    if(held){ top.id=toId; top.re=null; } else if(!was) _pushLayer({k:'o',id:toId}); }
 }
 /* 입력칸 안에서 드래그(글자 선택)하다 마우스를 창 밖(배경)에서 떼도 창이 닫히지 않게:
    드래그 시작 위치가 배경(overlay)이 아니면, 그 배경 클릭으로 인한 닫기를 막는다 */
@@ -5009,14 +5024,14 @@ function tpostEl(p, removeFn){
   const el=document.createElement('div');el.className='tpost';
   el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
     ${removeFn?'<button class="tp-x">✕</button>':''}<div class="tt">${p.title}</div>`;
-  el.onclick=()=>{close_('folderOverlay');openPost(p);};
+  el.onclick=()=>{ if(isGuest()) close_('folderOverlay'); openPost(p); };   // 창은 openPost가 닫으면서 기억 → 뒤로 오면 이 폴더가 다시 열림
   if(removeFn){el.querySelector('.tp-x').onclick=e=>{e.stopPropagation();removeFn();};}
   return el;
 }
 function showPlays(title, arr){   // 읽기 전용 (프로필에서 열람)
   $('#folderTitle').innerHTML=title;$('#folderActions').innerHTML='';
   fillFolderFlowOrList(arr, g=>{ if(!arr.length){g.innerHTML='<div class="empty">비어 있어요</div>';return;} arr.forEach(p=>g.appendChild(tpostEl(p))); });
-  open_('folderOverlay');
+  open_('folderOverlay', ()=>showPlays(title, arr));
 }
 /* AI 자동 폴더: 보기 + '폴더 편집'으로 내 폴더로 전환(이름 변경·관리 가능) */
 let _aiFolder=null;
@@ -5029,7 +5044,7 @@ function openAiFolder(ctx, theme, arr){
   const g=$('#folderPosts');g.innerHTML='';
   if(!arr.length)g.innerHTML='<div class="empty">비어 있어요</div>';
   arr.forEach(p=>g.appendChild(tpostEl(p)));
-  open_('folderOverlay');
+  open_('folderOverlay', ()=>openAiFolder(ctx, theme, arr));
 }
 function materializeAiFolder(){
   if(!_aiFolder)return;
@@ -5063,7 +5078,7 @@ function openCustomFolder(ctx, id){   // 편집 가능 (드래그 순서변경 �
       g.appendChild(el);
     });
   }, {ctx,id});
-  open_('folderOverlay');
+  open_('folderOverlay', ()=>openCustomFolder(ctx, id));
 }
 /* 폴더 썸네일 고르기 */
 let _coverPickCtx=null, _coverPickId=null;
@@ -5431,9 +5446,9 @@ function openProduct(s){
   plays.forEach(p=>{const a=authorOf(p);const el=document.createElement('div');el.className='tpost';
     el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
       <div class="tt">${a?esc(a.name)+' · ':''}${esc((p.title||'놀이').replace(/^#/,''))}</div>`;
-    el.onclick=()=>{['detailOverlay','productOverlay'].forEach(close_);openPost(p);};g.appendChild(el);});
+    el.onclick=()=>{ if(isGuest()) ['detailOverlay','productOverlay'].forEach(close_); openPost(p); };g.appendChild(el);});
   if(!plays.length)g.innerHTML='<div class="empty">아직 이 상품을 쓴 놀이가 없어요</div>';
-  open_('productOverlay');
+  open_('productOverlay', ()=>openProduct(s));
 }
 
 /* (구매 물품 표시 입력 로직은 아래 '멀티 사진 업로드' 모듈에 통합) */
@@ -7043,7 +7058,7 @@ function openAuthor(p){
   if(!p.db && p.tid){ openTeacher(p.tid); return; }
   _profileTarget=p;
   renderAuthorInto(p, $('#teacherHead'), $('#teacherPosts'), false);
-  open_('teacherOverlay');
+  open_('teacherOverlay', ()=>openAuthor(p));
 }
 /* 프로필을 마이페이지처럼 전체화면으로 보기 */
 function expandProfile(){
@@ -7114,7 +7129,7 @@ function openTeacher(tid){
     body.appendChild(svSec);
     renderFolderRow('saved', false, svSec.querySelector('.folder-row'));
   }
-  open_('teacherOverlay');
+  open_('teacherOverlay', ()=>openTeacher(tid));
 }
 function renderExternalFolders(box, folders, posts){   // 다른 선생님 프로필: 그 사람이 만든 실제 폴더 + 나머지 AI
   box.innerHTML='';
