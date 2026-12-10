@@ -408,10 +408,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   /* 놀이 흐름: 상세에서 클릭하면 크게 보기 */
   .flow-card-detail .flow-diagram{cursor:zoom-in}
   .flow-card-detail .flow-card-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-  .flow-jump{margin-left:auto;border:1px solid #ecd9d2;background:#fff7f4;color:var(--coral-tx);font:inherit;font-size:12px;font-weight:700;border-radius:14px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-  .flow-jump:hover{background:#fdeee9}
-  .flow-card-bottom.flash{animation:flowFlash 1.6s ease-out 1}
-  @keyframes flowFlash{0%,35%{box-shadow:0 0 0 3px #e9a79a}100%{box-shadow:var(--shadow)}}
   .flow-zoom-btn{margin-left:auto;border:1px solid #e7dcd6;background:#fff;color:#8a7d76;border-radius:50%;width:30px;height:30px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
   .flow-zoom-btn:hover{background:#faf6f3;color:#6a5d56}
   .flow-zoom-btn .flow-ico{width:15px;height:15px}
@@ -9066,34 +9062,24 @@ function postFlowInfo(post){
   });
   return {photo: own.photo?{flow:own.photo, host:post}:null, link:links[0]||null, links};
 }
-/* 글 상세에 보여줄 흐름 카드 목록(위에서부터). 첫 장은 글 맨 위, 나머지는 글 맨 아래(댓글 위)에 표시 */
+/* 글 상세에 보여줄 흐름 카드 목록(위에서부터): '이어지는 놀이'(다른 글과 이어진 흐름)가 먼저, 그 바로 밑에 '이 놀이의 흐름' */
 function postFlowCards(post){
   const I=postFlowInfo(post), cards=[];
   if(I.photo) cards.push({kind:'photo', flow:I.photo.flow, host:I.photo.host, mine:true});
   I.links.forEach((l,i)=>cards.push({kind:'link:'+i, flow:l.flow, host:l.host, mine:!!l.own && !I.photo}));
-  return cards;
+  return cards.filter(c=>!c.mine).concat(cards.filter(c=>c.mine));
 }
-/* where: 'top'(글 맨 위) / 'bottom'(글 맨 아래·댓글 위).
-   흐름이 하나뿐이면 위에 '놀이 흐름' 하나. 둘 이상이면 위=이 놀이의 흐름, 아래=이어지는 놀이(여러 개면 차례로) */
+/* 흐름 카드는 모두 글 맨 위에 차례로 표시 (where==='bottom' 자리는 이제 비워 둠).
+   흐름이 하나뿐이면 '놀이 흐름' 하나. 둘 이상이면 위=이어지는 놀이, 그 밑=이 놀이의 흐름 */
 function postFlowCardHTML(post, where){
-  if(!post) return '';
+  if(!post || where==='bottom') return '';
   const cards=postFlowCards(post); if(!cards.length) return '';
   const multi=cards.length>1, cur=postRefId(post);
-  const bottom = where==='bottom';
-  // 위 카드에: 글 맨 아래에 '이어지는 놀이'가 더 있다는 걸 알려주는 버튼(누르면 그 자리로 내려감)
-  const jump = (!bottom && multi) ? `<button type="button" class="flow-jump" onclick="flowJumpBottom(this)">이어지는 놀이${cards.length>2?' '+(cards.length-1)+'개':''} 보기 ↓</button>` : '';
-  return (bottom ? cards.slice(1) : cards.slice(0,1)).map(c=>{
+  return cards.map(c=>{
     const dia=flowDiagramFromData(c.flow.type, c.flow.nodes, true, {big:true, host:c.host, curRefId:cur});
     const title = !multi ? '놀이 흐름' : (c.mine ? '이 놀이의 흐름' : '이어지는 놀이');
-    return dia?`<div class="flow-card flow-card-detail${bottom?' flow-card-bottom':''}" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${c.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(c.flow, c.host, cur)}${jump}</div>${dia}</div>`:'';
+    return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${c.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(c.flow, c.host, cur)}</div>${dia}</div>`:'';
   }).join('');
-}
-/* 위쪽 흐름 카드의 '이어지는 놀이 보기 ↓' → 글 맨 아래(댓글 위)의 이어지는 놀이로 내려가고 잠깐 강조 */
-function flowJumpBottom(btn){
-  const card=btn&&btn.closest('.flow-card'), root=(card&&card.parentNode)||document;
-  const t=root.querySelector('.flow-card-bottom'); if(!t) return;
-  try{ t.scrollIntoView({behavior:'smooth', block:'center'}); }catch(e){ t.scrollIntoView(); }
-  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
 }
 /* 놀이 흐름 크게 보기: 지금 보고 있는 글의 흐름을 큰 화면(가로 스크롤)으로 */
 function openFlowZoomCur(kind){
