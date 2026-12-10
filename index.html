@@ -795,6 +795,21 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .about-list li b{color:var(--coral-tx)}
   .about-foot{text-align:center;color:var(--coral-tx);font-size:14px;font-weight:600;line-height:1.7;padding:18px 10px 8px}
   .about-foot span{color:var(--sub);font-size:12.5px;font-weight:400}
+  .about-card p + .about-list, .about-card .about-list + p{margin-top:10px}
+  /* (관리자) 소개 수정 창 */
+  .ab-lab{font-size:12.5px;font-weight:800;color:#8a7a6f;margin:10px 2px 6px}
+  .ab-in{width:100%;box-sizing:border-box;border:1px solid #e7dcd6;border-radius:10px;padding:10px 11px;font-family:inherit;font-size:14px;background:#fafafb;line-height:1.6}
+  textarea.ab-in{min-height:120px;resize:vertical;display:block}
+  .ab-in:focus{outline:none;border-color:var(--coral);background:#fff}
+  .ab-ed-card{border:1px solid #eadfd8;border-radius:12px;padding:10px 12px 12px;margin-bottom:10px;background:#fff}
+  .ab-ed-card.hl{background:#fff7f9;border-color:#f3d3ce}
+  .ab-ed-top{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .ab-ed-top b{font-size:13px;color:#8a7a6f;margin-right:auto}
+  .ab-ed-top label{font-size:12px;color:var(--coral-tx);font-weight:600;display:inline-flex;align-items:center;gap:4px;cursor:pointer;margin-right:4px}
+  .ab-ed-top label input{accent-color:var(--coral)}
+  .ab-ed-card .ab-in{margin-bottom:7px}
+  .ab-ed-tools{display:flex;gap:6px;margin-bottom:6px}
+  .ab-ed-tools button{border:1px solid #e7dcd6;background:#fff;border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:#3b2f2a;cursor:pointer}
   /* 사이트 하단 푸터 */
   .site-foot{max-width:1520px;margin:0 auto;padding:22px 18px 110px;border-top:1px solid var(--line);
     display:flex;flex-direction:column;gap:7px;align-items:center;text-align:center}
@@ -1735,8 +1750,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 
     <!-- 소개 -->
     <section class="view" id="v-about">
-      <div class="main-head"><div><h1>놀이모아 소개</h1><p>놀이 아이디어를 모아, 함께 나눠요</p></div></div>
-      <div class="about-wrap">
+      <div class="main-head"><div><h1>놀이모아 소개 <button class="issue-mgr-btn" id="aboutEditBtn" onclick="openAboutEdit()" style="display:none;vertical-align:middle">✎ 소개 수정</button></h1><p id="aboutSub">놀이 아이디어를 모아, 함께 나눠요</p></div></div>
+      <div class="about-wrap" id="aboutWrap">
         <div class="about-card">
           <h3>🌱 어떤 곳인가요?</h3>
           <p>오늘은 어떤 놀이를 해야 하지? 혼자 고민하지 마세요.<br>놀이모아는 유아교사들이 직접 해본 놀이를 사진과 함께 기록하고, 서로의 놀이에서 아이디어와 영감을 나누는 공간입니다. 놀이주제, 놀이유형, 연령 등 다양한 카테고리로 정리되어 있어 원하는 놀이를 쉽고 빠르게 찾을 수 있어요.</p>
@@ -2373,6 +2388,29 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
         <button class="fa-btn" onclick="addFeaturedIssue()">＋ 이슈 추가</button>
       </div>
       <div id="issueMgrList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ (관리자) 놀이모아 소개 수정 모달 ============ -->
+<div class="overlay" id="aboutEditOverlay">
+  <div class="modal" style="max-width:640px;max-height:92vh;display:flex;flex-direction:column">
+    <div class="modal-head"><b>✎ 놀이모아 소개 수정</b><button class="x" onclick="closeAboutEdit()">×</button></div>
+    <div class="up-body">
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px;line-height:1.6">칸마다 제목과 내용을 고칠 수 있어요. 줄을 바꾸면 그대로 줄이 바뀌어요. 글자를 <b>굵게</b> 하려면 글자를 선택하고 '굵게'를 누르고, 점 목록으로 쓰려면 줄 맨 앞에 <b>-</b> 와 띄어쓰기를 넣어 주세요.</p>
+      <div class="ab-lab">페이지 맨 위 한 줄 소개</div>
+      <input class="ab-in" id="abEdSub" maxlength="80">
+      <div id="abEdCards" style="margin-top:14px"></div>
+      <button class="fa-btn" onclick="abEdAddCard()">＋ 칸 추가</button>
+      <div class="ab-lab" style="margin-top:18px">맨 아래 인사말</div>
+      <textarea class="ab-in" id="abEdFoot" style="min-height:64px" maxlength="300"></textarea>
+      <div class="ab-lab">맨 아래 작은 글씨 (선택)</div>
+      <input class="ab-in" id="abEdFootSub" maxlength="120">
+      <div style="height:10px"></div>
+    </div>
+    <div class="up-foot" style="display:flex;gap:10px">
+      <button class="btn g" style="flex:0 0 auto;width:auto;padding:12px 16px" onclick="resetAboutPage()">처음 내용으로 되돌리기</button>
+      <button style="flex:1 1 auto;width:auto" onclick="saveAboutPage()">저장</button>
     </div>
   </div>
 </div>
@@ -3600,9 +3638,10 @@ async function loadDbPosts(){
   // ② 나머지 부가 데이터(폴더·팔로잉·알림·공지·카테고리·행정자료실 등)는 병렬로
   await Promise.allSettled([
     loadUserData(), syncDraftsIn(), loadFollows(), loadNotifs(), loadNotices(),
-    loadFeaturedIssues(), loadPopPick(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
+    loadFeaturedIssues(), loadPopPick(), loadAboutPage(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
   ]);
   reconcileMyPosts();   // 예전 글 저자 표시가 현재 프로필과 다르면 자동 보정
+  try{ syncAboutAdmin(); }catch(e){}
   if($('#v-comm').classList.contains('on'))renderCommunity();
   syncStats();
   if($('#v-browse').classList.contains('on'))renderBrowse();
@@ -5923,6 +5962,121 @@ async function toggleIssuePost(pid){
   }catch(e){toast('저장 실패: '+(e.message||e));}
 }
 
+
+/* ===== (관리자) 놀이모아 소개 페이지 수정 =====
+   site_config 'about_page' = {sub, cards:[{title, body, note, hl}], foot, footSub}
+   - body: 줄바꿈 그대로, **굵게**, 줄 앞 '- ' 는 점 목록. 글자는 모두 esc()로 처리해 HTML이 섞여 들어가지 못함
+   - 저장된 내용이 없으면 index.html에 적힌 처음 내용을 그대로 보여 줌 */
+const ABOUT_DEFAULT={
+  sub:'놀이 아이디어를 모아, 함께 나눠요',
+  cards:[
+    {title:'🌱 어떤 곳인가요?', body:'오늘은 어떤 놀이를 해야 하지? 혼자 고민하지 마세요.\n놀이모아는 유아교사들이 직접 해본 놀이를 사진과 함께 기록하고, 서로의 놀이에서 아이디어와 영감을 나누는 공간입니다. 놀이주제, 놀이유형, 연령 등 다양한 카테고리로 정리되어 있어 원하는 놀이를 쉽고 빠르게 찾을 수 있어요.', note:'', hl:false},
+    {title:'👩‍🏫 누구를 위한 곳인가요?', body:'유아교육기관에서 유아들과 함께하는 모든 교사들을 위한 곳이에요.\n놀이를 나누고 싶은 교사, 새로운 아이디어를 찾는 교사, 그리고 교사들의 놀이를 참고하여 가정에서 아이와 즐겁게 놀이하고 싶은 학부모님까지 모두 환영합니다.', note:'', hl:false},
+    {title:'🔒 유아들의 개인정보, 안심하세요', body:'놀이모아는 유아의 개인정보를 무엇보다 소중하게 생각합니다.\n사진을 업로드하면 **AI가 유아의 얼굴을 자동으로 인식해 모자이크 처리**하며, 필요한 경우 원하는 부분을 직접 추가하거나 범위를 조정할 수도 있습니다. 안심하고 소중한 놀이 순간을 공유하세요.', note:'※ 유아의 이름이나 이름표 등 개인정보가 포함된 부분은 반드시 직접 모자이크해 주세요.', hl:true},
+    {title:'✨ 이렇게 쓸 수 있어요', body:'- **둘러보기** — 다른 교사들의 놀이를 구경하고, 마음에 드는 놀이나 나중에 보고 싶은 놀이는 저장해 보세요.\n- **놀이 업로드** — 사진·설명·해시태그로 우리 반 놀이를 기록하고 공유해요. 놀이에 필요한 재료 및 교구는 구매 링크를 통해 바로 확인하고 구매할 수 있어요.\n- **저장·폴더** — 저장한 놀이를 나만의 폴더로 정리하고, 필요할 때 언제든 다시 꺼내볼 수 있어요.\n- **팔로우** — 관심 있는 교사를 팔로우하면 새로 업로드되는 놀이를 한 곳에서 모아볼 수 있어요.', note:'', hl:false},
+  ],
+  foot:'놀이를 나누는 교사들이 모일수록, 유아들의 하루가 더 즐거워져요 🌷', footSub:'놀이모아와 함께해요.'
+};
+const ABOUT_MAX_CARDS=12;
+let _aboutDefaultHTML=null, _abEd=null;
+window._about=null;
+function aboutClean(v){   // 저장된 값 다듬기 (형식이 맞지 않으면 null → 처음 내용)
+  if(!v || !Array.isArray(v.cards)) return null;
+  const str=(x,n)=>String(x==null?'':x).slice(0,n);
+  const cards=v.cards.filter(c=>c&&typeof c==='object').map(c=>({title:str(c.title,80).trim(), body:str(c.body,3000).replace(/\s+$/,''), note:str(c.note,300).trim(), hl:!!c.hl})).filter(c=>c.title||c.body).slice(0,ABOUT_MAX_CARDS);
+  if(!cards.length) return null;
+  return {sub:str(v.sub,80).trim(), cards, foot:str(v.foot,300).trim(), footSub:str(v.footSub,120).trim()};
+}
+function aboutFmt(t){ return esc(t).replace(/\*\*([^*\n]+?)\*\*/g,'<b>$1</b>'); }
+function aboutBodyHTML(body){
+  const out=[]; let para=[], list=[];
+  const flushP=()=>{ if(para.length){ out.push('<p>'+para.map(aboutFmt).join('<br>')+'</p>'); para=[]; } };
+  const flushL=()=>{ if(list.length){ out.push('<ul class="about-list">'+list.map(x=>'<li>'+aboutFmt(x)+'</li>').join('')+'</ul>'); list=[]; } };
+  String(body||'').split('\n').forEach(line=>{ const m=line.match(/^\s*[-•]\s+(.*)$/);
+    if(m){ flushP(); if(m[1].trim()) list.push(m[1].trim()); }
+    else if(!line.trim()){ flushP(); flushL(); }
+    else { flushL(); para.push(line.trim()); } });
+  flushP(); flushL(); return out.join('');
+}
+function renderAbout(){
+  const wrap=$('#aboutWrap'), sub=$('#aboutSub'); if(!wrap) return;
+  if(_aboutDefaultHTML==null) _aboutDefaultHTML=wrap.innerHTML;
+  const d=window._about;
+  if(!d){ wrap.innerHTML=_aboutDefaultHTML; if(sub) sub.textContent=ABOUT_DEFAULT.sub; }
+  else {
+    wrap.innerHTML=d.cards.map(c=>`<div class="about-card${c.hl?' highlight':''}">${c.title?`<h3>${esc(c.title)}</h3>`:''}${aboutBodyHTML(c.body)}${c.note?`<p class="about-note">${aboutFmt(c.note)}</p>`:''}</div>`).join('')
+      + ((d.foot||d.footSub)?`<div class="about-foot">${aboutFmt(d.foot).replace(/\n/g,'<br>')}${d.footSub?`${d.foot?'<br>':''}<span>${aboutFmt(d.footSub)}</span>`:''}</div>`:'');
+    if(sub) sub.textContent=d.sub||'';
+  }
+  syncAboutAdmin();
+}
+function syncAboutAdmin(){ const b=$('#aboutEditBtn'); if(b) b.style.display=isAdmin()?'':'none'; }
+function aboutCache(d){ try{ if(d) localStorage.setItem('nolimoa_about', JSON.stringify(d)); else localStorage.removeItem('nolimoa_about'); }catch(e){} }
+/* 처음 열 때: 지난번에 받아 둔 내용을 먼저 보여 주고(깜빡임 방지), 서버 내용이 오면 바꿈 */
+try{ const c=aboutClean(JSON.parse(localStorage.getItem('nolimoa_about')||'null')); if(c){ window._about=c; } }catch(e){}
+try{ renderAbout(); }catch(e){}
+async function loadAboutPage(){ if(!SB) return;
+  try{ const {data,error}=await SB.from('site_config').select('value').eq('key','about_page').maybeSingle(); if(error) return;
+    const d=aboutClean(data&&data.value); window._about=d; aboutCache(d); renderAbout(); }catch(e){} }
+function openAboutEdit(){ if(!isAdmin()) return;
+  _abEd=JSON.parse(JSON.stringify(window._about||ABOUT_DEFAULT));
+  $('#abEdSub').value=_abEd.sub||''; $('#abEdFoot').value=_abEd.foot||''; $('#abEdFootSub').value=_abEd.footSub||'';
+  renderAboutEd(); open_('aboutEditOverlay'); }
+function closeAboutEdit(){ if(_abEd && abEdDirty() && !confirm('저장하지 않은 수정 내용이 있어요. 닫을까요?')) return; _abEd=null; close_('aboutEditOverlay'); }
+function abEdCollect(){ if(!_abEd) return null; _abEd.sub=$('#abEdSub').value; _abEd.foot=$('#abEdFoot').value; _abEd.footSub=$('#abEdFootSub').value; return _abEd; }
+function abEdDirty(){ const cur=aboutClean(abEdCollect()), base=aboutClean(window._about||ABOUT_DEFAULT); return JSON.stringify(cur)!==JSON.stringify(base); }
+function renderAboutEd(){
+  const box=$('#abEdCards'); if(!box||!_abEd) return; box.innerHTML='';
+  const UP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>';
+  const DN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  _abEd.cards.forEach((c,i)=>{
+    const el=document.createElement('div'); el.className='ab-ed-card'+(c.hl?' hl':'');
+    el.innerHTML=`<div class="ab-ed-top"><b>칸 ${i+1}</b><label><input type="checkbox" class="ab-hl"${c.hl?' checked':''}>분홍 강조</label>
+        <button class="imgr-mv" data-d="-1" aria-label="위로" title="위로"${i===0?' disabled':''}>${UP}</button>
+        <button class="imgr-mv" data-d="1" aria-label="아래로" title="아래로"${i===_abEd.cards.length-1?' disabled':''}>${DN}</button>
+        <button class="imgr-mv imgr-out" aria-label="이 칸 지우기" title="이 칸 지우기">✕</button></div>
+      <input class="ab-in ab-t" placeholder="제목 (예: 🌱 어떤 곳인가요?)" maxlength="80">
+      <div class="ab-ed-tools"><button type="button" class="ab-bold">굵게</button><button type="button" class="ab-li">• 목록</button></div>
+      <textarea class="ab-in ab-b" placeholder="내용" maxlength="3000"></textarea>
+      <input class="ab-in ab-n" placeholder="작은 안내 문구 (선택 · 예: ※ 주의사항)" maxlength="300" style="margin-bottom:0">`;
+    const t=el.querySelector('.ab-t'), b=el.querySelector('.ab-b'), n=el.querySelector('.ab-n');
+    t.value=c.title||''; b.value=c.body||''; n.value=c.note||'';
+    t.oninput=()=>{ c.title=t.value; }; b.oninput=()=>{ c.body=b.value; }; n.oninput=()=>{ c.note=n.value; };
+    el.querySelector('.ab-hl').onchange=e=>{ c.hl=e.target.checked; el.classList.toggle('hl',c.hl); };
+    el.querySelectorAll('.imgr-mv[data-d]').forEach(x=>x.onclick=()=>{ const j=i+(+x.dataset.d); if(j<0||j>=_abEd.cards.length) return; [_abEd.cards[i],_abEd.cards[j]]=[_abEd.cards[j],_abEd.cards[i]]; renderAboutEd(); });
+    el.querySelector('.imgr-out').onclick=()=>{ if((c.title||c.body) && !confirm('이 칸을 지울까요?')) return; _abEd.cards.splice(i,1); renderAboutEd(); };
+    // 선택한 글자를 **굵게** / 선택한 줄을 점 목록으로
+    el.querySelector('.ab-bold').onclick=()=>{ const s=b.selectionStart, e=b.selectionEnd; if(s===e){ toast('굵게 할 글자를 먼저 선택해 주세요'); b.focus(); return; }
+      const raw=b.value.slice(s,e), lead=raw.match(/^\s*/)[0], trail=raw.slice(lead.length).match(/\s*$/)[0], sel=raw.slice(lead.length, raw.length-trail.length);   // 앞뒤 띄어쓰기는 굵게 표시 밖으로
+      if(!sel){ b.focus(); return; }
+      const on=/^\*\*[\s\S]+\*\*$/.test(sel); const rep=lead+(on?sel.slice(2,-2):sel.split('\n').map(l=>l.trim()?'**'+l+'**':l).join('\n'))+trail;
+      b.value=b.value.slice(0,s)+rep+b.value.slice(e); c.body=b.value; b.focus(); b.setSelectionRange(s,s+rep.length); };
+    el.querySelector('.ab-li').onclick=()=>{ const v=b.value; let s=v.lastIndexOf('\n', b.selectionStart-1)+1, e=v.indexOf('\n', b.selectionEnd); if(e<0) e=v.length;
+      const lines=v.slice(s,e).split('\n'), all=lines.every(l=>/^\s*[-•]\s+/.test(l)||!l.trim());
+      const rep=lines.map(l=>!l.trim()?l:(all?l.replace(/^\s*[-•]\s+/,''):(/^\s*[-•]\s+/.test(l)?l:'- '+l))).join('\n');
+      b.value=v.slice(0,s)+rep+v.slice(e); c.body=b.value; b.focus(); b.setSelectionRange(s,s+rep.length); };
+    box.appendChild(el);
+  });
+}
+function abEdAddCard(){ if(!_abEd) return; if(_abEd.cards.length>=ABOUT_MAX_CARDS){ toast(`칸은 ${ABOUT_MAX_CARDS}개까지 만들 수 있어요`); return; }
+  _abEd.cards.push({title:'',body:'',note:'',hl:false}); renderAboutEd();
+  const els=document.querySelectorAll('#abEdCards .ab-ed-card'), last=els[els.length-1]; if(last){ last.scrollIntoView({block:'center'}); try{ hardenAutofill(last); }catch(e){}   // 자동완성 차단(읽기전용→포커스 때 해제)이 먼저 걸려야 바로 입력됨
+    const t=last.querySelector('.ab-t'); if(t) t.focus(); } }
+async function saveAboutPage(){
+  if(!isAdmin()||!_abEd) return;
+  const d=aboutClean(abEdCollect());
+  if(!d){ toast('내용이 있는 칸이 하나 이상 있어야 해요'); return; }
+  try{ const {error}=await SB.from('site_config').upsert({key:'about_page', value:d, updated_at:new Date().toISOString()},{onConflict:'key'}); if(error) throw error;
+    window._about=d; aboutCache(d); renderAbout(); _abEd=null; close_('aboutEditOverlay'); toast('소개 페이지를 저장했어요'); }
+  catch(e){ toast('저장 실패: '+(e.message||e)); }
+}
+async function resetAboutPage(){
+  if(!isAdmin()) return;
+  if(!confirm('소개 페이지를 처음 내용으로 되돌릴까요? 지금까지 수정한 내용은 사라져요.')) return;
+  try{ const {error}=await SB.from('site_config').upsert({key:'about_page', value:{}, updated_at:new Date().toISOString()},{onConflict:'key'}); if(error) throw error;
+    window._about=null; aboutCache(null); renderAbout(); _abEd=null; close_('aboutEditOverlay'); toast('처음 내용으로 되돌렸어요'); }
+  catch(e){ toast('저장 실패: '+(e.message||e)); }
+}
 /* ===== 오늘의 인기놀이 =====
    기본(자동): 최근 한 달(30일) 조회수 많은 순 6개. 같으면 최근 7일 반응 → 전체 조회수 → 전체 인기 순.
    관리자가 원하면 site_config 'popular_pick' = {pins:[글 id…], off:[글 id…]} 로 손봄
@@ -7366,6 +7520,7 @@ function go(v, rs){
     else if(location.hash) history.replaceState(history.state||null, '', location.pathname);
   }catch(e){}
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='about'){ try{ syncAboutAdmin(); }catch(e){} }
   document.body.classList.toggle('nav-browse', v==='browse'); // 카테고리·알림 버튼은 둘러보기에서만
   relocateTopbar(v);   // 상단바(카테고리·로고·검색·알림)를 팔로잉·행정자료실·마이페이지에도 고정 표시
   window.scrollTo(0,0);
