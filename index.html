@@ -2380,7 +2380,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   <div class="modal" style="max-width:560px;max-height:90vh;display:flex;flex-direction:column">
     <div class="modal-head"><b>🛠 오늘의 인기놀이 관리</b><button class="x" onclick="close_('popMgrOverlay')">×</button></div>
     <div class="up-body">
-      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">기본은 자동이에요. 최근 한 달(30일) 동안 조회수가 많은 놀이 6개가 보여요. 원하면 화살표로 순서를 바꾸거나 글을 직접 골라 넣을 수 있어요. 직접 고르거나 옮긴 글은 <b>고정</b>으로 앞쪽에 남고, 나머지 자리는 계속 자동으로 채워져요.</p>
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">기본은 자동이에요. 최근 한 달(30일) 동안 조회수가 많은 놀이 6개가 보여요. 카드 아래 숫자는 누적(전체) 조회수예요. 원하면 화살표로 순서를 바꾸거나 글을 직접 골라 넣을 수 있어요. 직접 고르거나 옮긴 글은 <b>고정</b>으로 앞쪽에 남고, 나머지 자리는 계속 자동으로 채워져요.</p>
       <div id="popMgrList"></div>
     </div>
   </div>
@@ -5529,9 +5529,9 @@ function renderBrowse(){
   renderIssues();
   const pop=$('#brPopular');pop.innerHTML='';
   if(SB){
-    // 최근 한 달(30일) 조회수 많은 순 (카드에 보이는 숫자도 최근 한 달 조회수). 관리자가 고정한 글이 있으면 그 글이 먼저 (2줄 = 6장까지)
+    // 최근 한 달(30일) 조회수 많은 순. 카드에 보이는 숫자는 누적(전체) 조회수. 관리자가 고정한 글이 있으면 그 글이 먼저 (2줄 = 6장까지)
     const top=popularList();
-    if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p, popViews(p))));
+    if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p, viewsNum(p))));
     else pop.innerHTML = _postsLoading
       ? '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>'
       : '<div class="empty" style="grid-column:1/-1">아직 인기 놀이가 없어요</div>';
@@ -5980,7 +5980,7 @@ function renderPopMgr(){
     const pinned=pinIds.has(p.id), r=document.createElement('div'); r.className='imgr-post';
     let th=''; try{ th=coverThumb(p); }catch(e){}
     r.innerHTML=`<span class="no">${i+1}</span>`+(th?`<img src="${th}" alt="">`:'<span class="ph"></span>')+
-      `<span class="tt">${esc((p.title||'놀이').replace(/^#/,''))}<small class="pop-sub">${pinned?'<b>고정</b>':'자동'} · 한 달 조회 ${popViews(p).toLocaleString()}</small></span>`+
+      `<span class="tt">${esc((p.title||'놀이').replace(/^#/,''))}<small class="pop-sub">${pinned?'<b>고정</b>':'자동'} · 한 달 조회 ${popViews(p).toLocaleString()} · 누적 ${viewsNum(p).toLocaleString()}</small></span>`+
       `<button class="imgr-mv" data-d="-1" aria-label="위로" title="위로"${i===0?' disabled':''}>${UP}</button>`+
       `<button class="imgr-mv" data-d="1" aria-label="아래로" title="아래로"${i===list.length-1?' disabled':''}>${DN}</button>`+
       `<button class="imgr-mv imgr-out" aria-label="인기놀이에서 빼기" title="인기놀이에서 빼기">✕</button>`;
