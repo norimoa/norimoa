@@ -129,6 +129,28 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .stats b{font-size:16px}
   .stats small{display:block;color:var(--sub);font-size:11.5px;margin-top:2px}
   .panel h4{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+  /* 오른쪽 줄: 오늘의 추천 상품 · 환경구성 모아보기 · 체험학습 모아보기 */
+  .sb h4{gap:7px}
+  .sb h4 .sec-dot{width:24px;height:24px}
+  .sb h4 .sec-dot svg{width:14px;height:14px}
+  .sb-edit{margin-left:auto;border:1px solid #eec6c9;background:var(--pink-bg);color:var(--coral-tx);border-radius:9px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .sb-photo{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#eee;cursor:pointer}
+  .sb-photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .sb-cap{position:absolute;left:0;right:0;bottom:0;padding:22px 11px 9px;color:#fff;font-weight:700;font-size:13px;line-height:1.35;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.58));pointer-events:none}
+  .sb-cap span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sb-cap small{display:block;font-weight:500;font-size:11.5px;opacity:.92;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sb-pin{position:absolute;width:26px;height:26px;border-radius:50%;background:#dd5b8d;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;line-height:1;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transform:translate(-50%,-50%);pointer-events:none}
+  .sb-prod{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .sb-prod .nm{flex:1;min-width:0;cursor:pointer}
+  .sb-prod .nm b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sb-prod .nm small{color:var(--sub);font-size:11.5px}
+  .sb-buy{flex:0 0 auto;background:var(--coral);color:#fff;border-radius:16px;padding:7px 12px;font-size:12px;font-weight:700;white-space:nowrap;text-decoration:none}
+  .sb-from{margin-top:8px;font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .sb-from b{color:var(--coral-tx);font-weight:600}
+  .sb-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px;cursor:pointer}
+  .sb-thumbs img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;display:block;background:#eee}
+  .sb-go{display:block;margin-top:10px;text-align:right;color:var(--coral-tx);font-size:12.5px;font-weight:700;cursor:pointer}
+  .sb-none{font-size:12.5px;color:var(--sub);padding:6px 0 2px;line-height:1.6}
   .rank{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13.5px}
   .rank .n{color:var(--coral-tx);font-weight:700;width:14px}
   .rank .ic{width:22px;text-align:center}
@@ -1915,6 +1937,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       </div>
     </div>
     <div class="panel" id="topTeachersPanel"></div>
+    <div class="panel sb" id="sbProd" style="display:none"></div>
+    <div class="panel sb" id="sbEnv" style="display:none"></div>
+    <div class="panel sb" id="sbTrip" style="display:none"></div>
   </aside>
 </div>
 
@@ -2389,6 +2414,19 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       </div>
       <div id="issueMgrList"></div>
     </div>
+  </div>
+</div>
+
+<!-- ============ (관리자) 오른쪽 박스(추천 상품·환경구성·체험학습)에 띄울 것 고르기 ============ -->
+<div class="overlay" id="sbPickOverlay" onclick="if(event.target===this)close_('sbPickOverlay')">
+  <div class="modal" style="max-width:560px;max-height:90vh;display:flex;flex-direction:column">
+    <div class="modal-head"><b id="sbPickTitle">고르기</b><button class="x" onclick="close_('sbPickOverlay')">×</button></div>
+    <div class="up-body">
+      <input id="sbPickSearch" type="search" autocomplete="off" placeholder="검색" oninput="renderSbPick()" style="width:100%;box-sizing:border-box;border:1px solid #e7dcd6;border-radius:20px;padding:11px 15px;font-size:13.5px;background:#fafafb;margin-bottom:12px">
+      <p id="sbPickHint" style="margin:0 0 10px;color:var(--sub);font-size:12.5px;line-height:1.6"></p>
+      <div id="sbPickList"></div>
+    </div>
+    <div class="up-foot"><button onclick="close_('sbPickOverlay')">완료</button></div>
   </div>
 </div>
 
@@ -3638,7 +3676,7 @@ async function loadDbPosts(){
   // ② 나머지 부가 데이터(폴더·팔로잉·알림·공지·카테고리·행정자료실 등)는 병렬로
   await Promise.allSettled([
     loadUserData(), syncDraftsIn(), loadFollows(), loadNotifs(), loadNotices(),
-    loadFeaturedIssues(), loadPopPick(), loadAboutPage(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
+    loadFeaturedIssues(), loadPopPick(), loadAboutPage(), loadSideBoxes(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
   ]);
   reconcileMyPosts();   // 예전 글 저자 표시가 현재 프로필과 다르면 자동 보정
   try{ syncAboutAdmin(); }catch(e){}
@@ -5458,7 +5496,7 @@ function showSpotPop(ph,s){
   const pop=document.createElement('div');pop.className='spot-pop';
   pop.style.left=s.x+'%';pop.style.top=s.y+'%';
   pop.innerHTML=`<b>${esc(s.name||'상품')}</b><small>${esc(spotMall(s))}</small>`+
-    (s.url?`<a href="${s.url}" target="_blank" rel="noopener">구매하기 ↗</a>`:`<span class="nolink">링크 준비중</span>`)+
+    (sbUrl(s.url)?`<a href="${esc(sbUrl(s.url))}" target="_blank" rel="noopener noreferrer">구매하기 ↗</a>`:`<span class="nolink">링크 준비중</span>`)+
     `<button class="pop-more">이 상품 쓴 놀이 ${n}개 ›</button>`;
   pop.onclick=e=>e.stopPropagation();
   pop.querySelector('.pop-more').onclick=()=>openProduct(s);
@@ -5481,7 +5519,7 @@ function openProduct(s){
   $('#prodHead').innerHTML=`
     <div class="prod-info"><div class="prod-ic">🛍️</div>
       <div><b>${esc(s.name||'상품')}</b><small>${esc(spotMall(s)||'쇼핑몰')}</small></div></div>
-    ${s.url?`<a class="prod-buy" href="${s.url}" target="_blank" rel="noopener">구매하기 ↗</a>`:'<span class="nolink">링크 준비중</span>'}`;
+    ${sbUrl(s.url)?`<a class="prod-buy" href="${esc(sbUrl(s.url))}" target="_blank" rel="noopener noreferrer">구매하기 ↗</a>`:'<span class="nolink">링크 준비중</span>'}`;
   $('#prodCount').textContent=plays.length;
   const g=$('#prodPlays');g.innerHTML='';
   plays.forEach(p=>{const a=authorOf(p);const el=document.createElement('div');el.className='tpost';
@@ -5567,6 +5605,7 @@ function renderTopTeachers(){
       `<span class="h">${TEYE}${t.score.toLocaleString()}</span></div>`;
   });
   panel.innerHTML=html;
+  try{ renderSideBoxes(); }catch(e){}   // 그 아래 박스(추천 상품·환경구성·체험학습)도 함께 갱신
 }
 /* '더보기 ▾' ↔ '접기 ▴' 토글 (두 번째 줄 펼치기) */
 function expandRow(gridId, btnId){
@@ -5963,6 +6002,130 @@ async function toggleIssuePost(pid){
 }
 
 
+
+/* ===== 오른쪽 줄 박스: 오늘의 추천 상품 · 환경구성 모아보기 · 체험학습 모아보기 =====
+   기본은 자동(날마다 바뀜). 관리자가 '수정'으로 직접 고르면 site_config 'side_boxes' 에 저장
+   = {prod:{key,pid}|null, env:[{pid,ii}…](맨 앞이 큰 사진, 최대 4장), trip:{pid}|null} */
+window._sideBoxes={prod:null,env:[],trip:null};
+let _sbPickKind='';
+const SB_ICO={
+  prod:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.3" fill="currentColor"/></svg>',
+  env:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>',
+  trip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="2.5"/><path d="M4 11h16"/><path d="M8 17v3"/><path d="M16 17v3"/><circle cx="8" cy="14" r=".6" fill="currentColor"/><circle cx="16" cy="14" r=".6" fill="currentColor"/></svg>'
+};
+function sbDay(){ const d=new Date(); return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5); }   // 날짜가 바뀌면 +1 (자동 추천을 날마다 바꾸는 데 씀)
+function sbPostTitle(p){ return String((p&&p.title)||'놀이').replace(/^#/,''); }
+function sbUrl(u){ u=String(u||'').trim(); if(!u||/[\s"'<>]/.test(u)) return ''; if(!/^https?:\/\//i.test(u)) u='https://'+u;
+  try{ const x=new URL(u); return (/^https?:$/.test(x.protocol)&&x.hostname.includes('.'))?x.href:''; }catch(e){ return ''; } }   // 주소 모양이 아닌 것(javascript: 등)은 제외
+/* 구매 링크가 걸린 상품 전부 (같은 상품은 한 번만) */
+function sbProducts(){
+  const seen=new Set(), out=[];
+  allPosts().filter(canSeePost).forEach(p=>{ imagesOf(p).forEach((im,ii)=>{ if(!im||!im.img) return; (im.spots||[]).forEach(sp=>{
+    if(!sp||!sbUrl(sp.url)||!String(sp.name||'').trim()) return; const key=productKey(sp); if(!key||seen.has(key)) return; seen.add(key); out.push({key,p,im,ii,sp}); }); }); });
+  return out.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0);
+}
+function sbEnvTiles(){   // 환경구성으로 표시된 사진 (인기 글 순)
+  const out=[];
+  allPosts().filter(canSeePost).slice().sort((a,b)=>popScore(b)-popScore(a)).forEach(p=>{ imagesOf(p).forEach((im,ii)=>{ if(im&&im.env&&im.img) out.push({p,im,ii,pid:p.id}); }); });
+  return out;
+}
+function sbTripPosts(){ return allPosts().filter(canSeePost).filter(isTripPost).filter(p=>imagesOf(p).some(x=>x&&x.img)).sort((a,b)=>popScore(b)-popScore(a)); }
+function sbCurProd(){ const all=sbProducts(); if(!all.length) return null; const pk=(window._sideBoxes||{}).prod;
+  if(pk&&pk.key){ const m=all.find(x=>x.key===pk.key); if(m) return Object.assign({picked:true},m); }
+  return all[sbDay()%all.length]; }
+function sbCurEnv(){ const all=sbEnvTiles(); if(!all.length) return {list:[],total:0,picked:0};
+  const picks=((window._sideBoxes||{}).env||[]).map(k=>all.find(t=>String(t.pid)===String(k.pid)&&t.ii===k.ii)).filter(Boolean).slice(0,4);
+  const used=new Set(picks.map(t=>t.pid+':'+t.ii)), usedPost=new Set(picks.map(t=>String(t.pid)));
+  const pool=all.slice(0,Math.max(12,picks.length+4)), start=sbDay()%pool.length, rest=[];
+  for(let k=0;k<pool.length&&picks.length+rest.length<4;k++){ const t=pool[(start+k)%pool.length]; if(used.has(t.pid+':'+t.ii)||usedPost.has(String(t.pid))) continue; usedPost.add(String(t.pid)); rest.push(t); }   // 되도록 서로 다른 글의 사진
+  for(let k=0;k<pool.length&&picks.length+rest.length<4;k++){ const t=pool[(start+k)%pool.length]; if(used.has(t.pid+':'+t.ii)||rest.includes(t)) continue; rest.push(t); }
+  return {list:picks.concat(rest).slice(0,4), total:all.length, picked:picks.length}; }
+function sbCurTrip(){ const all=sbTripPosts(); if(!all.length) return null; const pk=(window._sideBoxes||{}).trip;
+  if(pk&&pk.pid!=null){ const m=all.find(p=>String(p.id)===String(pk.pid)); if(m) return {p:m,picked:true}; }
+  const pool=all.slice(0,8); return {p:pool[sbDay()%pool.length]}; }
+function sbTripSub(p){ const v=tripValsOf(p)||{}; const cat=(p.categories||[]).concat(p.tags||[]).map(tripCatOf).find(Boolean)||TRIP_CATS[0];
+  return {cat, text:[String(v['지역']||'').trim(), cat==='현장체험학습'?'현장체험학습':'찾아오는 체험학습'].filter(Boolean).join(' · ')}; }
+function sbCover(p){ const im=imagesOf(p).filter(x=>x&&x.img); return im.find(x=>x.cover===true)||im[0]||null; }
+function renderSideBoxes(){
+  const admin=isAdmin(), ed=k=>admin?`<button class="sb-edit" type="button" onclick="event.stopPropagation();openSbPick('${k}')">✎ 수정</button>`:'';
+  const head=(k,t)=>`<h4><span class="sec-dot">${SB_ICO[k]}</span>${t}${ed(k)}</h4>`;
+  const show=(el,on)=>{ if(el) el.style.display=on?'':'none'; };
+  // ① 오늘의 추천 상품: 구매 링크를 태그한 사진 + 상품 이름
+  const pe=$('#sbProd'), cp=sbCurProd();
+  if(pe){ show(pe, !!cp||admin);
+    if(!cp) pe.innerHTML=head('prod','오늘의 추천 상품')+'<div class="sb-none">구매 링크가 걸린 상품이 아직 없어요.</div>';
+    else { const x=Math.max(0,Math.min(100,+cp.sp.x||50)), y=Math.max(0,Math.min(100,+cp.sp.y||50)), mall=spotMall(cp.sp);
+      pe.innerHTML=head('prod','오늘의 추천 상품')+`<div class="sb-photo" title="상품 자세히 보기"><img alt="" loading="lazy" decoding="async" style="object-position:${x}% ${y}%"><span class="sb-pin" style="left:${x}%;top:${y}%">+</span></div>
+        <div class="sb-prod"><div class="nm"><b>${esc(cp.sp.name)}</b>${mall?`<small>${esc(mall)}</small>`:''}</div><a class="sb-buy" target="_blank" rel="noopener noreferrer">구매하기 ↗</a></div>
+        <div class="sb-from">이 상품을 쓴 놀이 · <b>${esc(sbPostTitle(cp.p))}</b></div>`;
+      pe.querySelector('.sb-photo img').src=cp.im.img; pe.querySelector('.sb-buy').href=sbUrl(cp.sp.url);
+      pe.querySelector('.sb-photo').onclick=()=>openProduct(cp.sp); pe.querySelector('.sb-prod .nm').onclick=()=>openProduct(cp.sp);
+      pe.querySelector('.sb-from').onclick=()=>openPost(cp.p); } }
+  // ② 환경구성 모아보기: 큰 사진 1장 + 작은 사진 3장 → 누르면 모아보기로
+  const ee=$('#sbEnv'), ce=sbCurEnv();
+  if(ee){ show(ee, ce.list.length>0||admin);
+    if(!ce.list.length) ee.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>';
+    else { const m=ce.list[0], th=ce.list.slice(1,4);
+      ee.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" onclick="openEnv()"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
+        ${th.length?`<div class="sb-thumbs" onclick="openEnv()">${th.map(()=>'<img alt="" loading="lazy" decoding="async">').join('')}</div>`:''}
+        <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
+      ee.querySelector('.sb-photo img').src=m.im.img; ee.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; }); } }
+  // ③ 체험학습 모아보기: 대표 사진 + 장소 이름·지역 → 누르면 모아보기로
+  const te=$('#sbTrip'), ct=sbCurTrip();
+  if(te){ show(te, !!ct||admin);
+    if(!ct) te.innerHTML=head('trip','체험학습 모아보기')+'<div class="sb-none">체험학습 글이 아직 없어요.</div>';
+    else { const sub=sbTripSub(ct.p), cv=sbCover(ct.p), go=()=>openTrip(sub.cat);
+      te.innerHTML=head('trip','체험학습 모아보기')+`<div class="sb-photo"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(ct.p))}</span><small>${esc(sub.text)}</small></div></div>
+        <span class="sb-go">체험학습 모아보기 ›</span>`;
+      te.querySelector('.sb-photo img').src=cv?cv.img:''; te.querySelector('.sb-photo').onclick=go; te.querySelector('.sb-go').onclick=go; } }
+}
+async function loadSideBoxes(){ if(!SB) return;
+  try{ const {data,error}=await SB.from('site_config').select('value').eq('key','side_boxes').maybeSingle(); if(error) return; const v=(data&&data.value)||{};
+    window._sideBoxes={ prod:(v.prod&&v.prod.key)?{key:String(v.prod.key),pid:v.prod.pid}:null,
+      env:Array.isArray(v.env)?v.env.filter(k=>k&&k.pid!=null&&Number.isInteger(k.ii)).slice(0,4).map(k=>({pid:k.pid,ii:k.ii})):[],
+      trip:(v.trip&&v.trip.pid!=null)?{pid:v.trip.pid}:null };
+    try{ renderSideBoxes(); }catch(e){} }catch(e){} }
+/* 화면은 바로 바꾸고, 저장에 실패하면 되돌림 */
+async function setSideBoxes(next, msg){
+  if(!isAdmin()||!SB) return;
+  const prev=window._sideBoxes, redraw=()=>{ try{ renderSideBoxes(); }catch(e){} try{ renderSbPick(); }catch(e){} };
+  window._sideBoxes=next; redraw();
+  try{ const {error}=await SB.from('site_config').upsert({key:'side_boxes', value:next, updated_at:new Date().toISOString()},{onConflict:'key'}); if(error) throw error; if(msg) toast(msg); }
+  catch(e){ window._sideBoxes=prev; redraw(); toast('저장 실패: '+(e.message||e)); }
+}
+function openSbPick(kind){ if(!isAdmin()) return; _sbPickKind=kind;
+  const T={prod:'오늘의 추천 상품 고르기', env:'환경구성 대표 사진 고르기', trip:'체험학습 대표 글 고르기'};
+  const H={prod:'자동으로 두면 구매 링크가 있는 상품 중에서 날마다 하나씩 바뀌어 보여요. 직접 고르면 그 상품이 계속 보여요.',
+    env:'자동으로 두면 인기 있는 환경구성 사진이 날마다 바뀌어 보여요. 직접 고르면 고른 순서대로 보여요 (첫 번째가 큰 사진, 4장까지). 4장보다 적게 고르면 나머지는 자동으로 채워져요.',
+    trip:'자동으로 두면 인기 있는 체험학습 글이 날마다 바뀌어 보여요. 직접 고르면 그 글이 계속 보여요.'};
+  $('#sbPickTitle').textContent=T[kind]||'고르기'; $('#sbPickHint').textContent=H[kind]||''; const s=$('#sbPickSearch'); if(s){ s.value=''; s.placeholder=kind==='prod'?'상품 이름·놀이 제목 검색':'놀이 제목 검색'; }
+  renderSbPick(); open_('sbPickOverlay'); }
+function renderSbPick(){
+  const box=$('#sbPickList'); if(!box||!_sbPickKind) return;
+  const kind=_sbPickKind, cur=window._sideBoxes||{}, q=noSpace((($('#sbPickSearch')||{}).value||'').trim().toLowerCase());
+  const hit=txt=>!q||noSpace(String(txt||'').toLowerCase()).includes(q);
+  box.innerHTML='';
+  const row=(thumb,title,sub,on,mark,fn)=>{ const el=document.createElement('div'); el.className='refpick-item'+(on?' picked':'');
+    el.innerHTML=`${thumb?'<img alt="" loading="lazy" style="width:46px;height:46px;border-radius:9px;object-fit:cover;flex:0 0 auto">':'<div style="width:46px;height:46px;border-radius:9px;background:#f6ddd8;display:grid;place-items:center;flex:0 0 auto;color:var(--coral-tx);font-weight:800">↻</div>'}
+      <div class="rbody" style="flex:1;min-width:0"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(title)}</div><div style="font-size:11.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}</div></div><div class="rp-check">${mark}</div>`;
+    if(thumb) el.querySelector('img').src=thumb; el.onclick=fn; box.appendChild(el); };
+  if(kind==='prod'){ const all=sbProducts(), pk=cur.prod;
+    row('', '자동 (날마다 바뀜)', `구매 링크가 있는 상품 ${all.length}개 중에서`, !pk, !pk?'✓':'＋', ()=>setSideBoxes(Object.assign({},cur,{prod:null}),'자동으로 바꿨어요'));
+    all.filter(x=>hit(x.sp.name+' '+sbPostTitle(x.p))).slice(0,80).forEach(x=>{ const on=!!(pk&&pk.key===x.key);
+      row(x.im.thumb||x.im.img, x.sp.name, [spotMall(x.sp), sbPostTitle(x.p)].filter(Boolean).join(' · '), on, on?'✓':'＋', ()=>setSideBoxes(Object.assign({},cur,{prod:on?null:{key:x.key,pid:x.p.id}}), on?'자동으로 바꿨어요':'추천 상품으로 정했어요')); }); }
+  else if(kind==='env'){ const all=sbEnvTiles(), picks=(cur.env||[]).filter(k=>all.some(t=>String(t.pid)===String(k.pid)&&t.ii===k.ii));
+    row('', '자동 (날마다 바뀜)', `환경구성 사진 ${all.length}장 중에서`, !picks.length, !picks.length?'✓':'＋', ()=>setSideBoxes(Object.assign({},cur,{env:[]}),'자동으로 바꿨어요'));
+    all.filter(t=>hit(sbPostTitle(t.p))).slice(0,120).forEach(t=>{ const n=picks.findIndex(k=>String(k.pid)===String(t.pid)&&k.ii===t.ii), on=n>=0;
+      row(t.im.thumb||t.im.img, sbPostTitle(t.p), on?(n===0?'큰 사진':`작은 사진 ${n}`):'환경구성 사진', on, on?String(n+1):'＋', ()=>{
+        if(on) return setSideBoxes(Object.assign({},cur,{env:picks.filter((k,i)=>i!==n)}));
+        if(picks.length>=4){ toast('4장까지 고를 수 있어요. 먼저 고른 사진을 눌러 빼 주세요'); return; }
+        setSideBoxes(Object.assign({},cur,{env:picks.concat([{pid:t.pid,ii:t.ii}])})); }); }); }
+  else if(kind==='trip'){ const all=sbTripPosts(), pk=cur.trip;
+    row('', '자동 (날마다 바뀜)', `체험학습 글 ${all.length}개 중에서`, !pk, !pk?'✓':'＋', ()=>setSideBoxes(Object.assign({},cur,{trip:null}),'자동으로 바꿨어요'));
+    all.filter(p=>hit(sbPostTitle(p)+' '+sbTripSub(p).text)).slice(0,80).forEach(p=>{ const on=!!(pk&&String(pk.pid)===String(p.id)), cv=sbCover(p);
+      row(cv?(cv.thumb||cv.img):'', sbPostTitle(p), sbTripSub(p).text, on, on?'✓':'＋', ()=>setSideBoxes(Object.assign({},cur,{trip:on?null:{pid:p.id}}), on?'자동으로 바꿨어요':'대표 글로 정했어요')); }); }
+  if(box.children.length<=1){ const e=document.createElement('div'); e.className='empty'; e.style.cssText='padding:10px 4px'; e.textContent=q?'검색 결과가 없어요':'아직 고를 수 있는 것이 없어요'; box.appendChild(e); }
+}
 /* ===== (관리자) 놀이모아 소개 페이지 수정 =====
    site_config 'about_page' = {sub, cards:[{title, body, note, hl}], foot, footSub}
    - body: 줄바꿈 그대로, **굵게**, 줄 앞 '- ' 는 점 목록. 글자는 모두 esc()로 처리해 HTML이 섞여 들어가지 못함
