@@ -117,7 +117,12 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .post-foot .liked{color:var(--coral-tx)}
 
   /* ---------- right ---------- */
-  .right{position:sticky;top:22px;display:flex;flex-direction:column;gap:18px}
+  .right{position:sticky;top:22px;display:flex;flex-direction:column;gap:18px;
+    /* 박스가 화면보다 길면 오른쪽 줄만 따로 스크롤 (마우스를 올리고 휠을 굴리면 아래 박스까지 보임) */
+    max-height:calc(100vh - 22px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;
+    padding:6px 10px 22px;margin:-6px -10px 0}          /* 그림자가 잘리지 않게 안쪽 여백 + 같은 만큼 바깥으로 */
+  .right::-webkit-scrollbar{display:none}
+  .right > *{flex:0 0 auto}
   .panel{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:16px}
   .me{display:flex;align-items:center;gap:12px;margin-bottom:14px}
   .me .av{width:48px;height:48px;border-radius:50%;background:#dfe9ff;display:grid;place-items:center;font-size:24px;overflow:hidden;flex:0 0 auto}
@@ -1506,6 +1511,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   @media(max-width:980px){
     .app{grid-template-columns:1fr}
     .side,.right{position:static}
+    .right{max-height:none;overflow:visible;padding:0;margin:0}
     .side{display:none}
     .right{display:none}
     body.nav-browse .right{display:flex;margin-top:22px}   /* 모바일: 둘러보기 화면 아래쪽에 '인기' 섹션 보이게 */
