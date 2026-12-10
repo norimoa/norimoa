@@ -1510,6 +1510,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .rank-body .panel{box-shadow:none;border:1px solid #efe7e2}
   .br-sec{margin-bottom:20px}
   .br-sec h4{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:7px}
+  .sec-dot{width:26px;height:26px;border-radius:50%;background:var(--pink-bg);color:var(--coral-tx);display:inline-grid;place-items:center;flex:0 0 auto}   /* 제목 앞 분홍 동그라미 아이콘 */
+  .sec-dot svg{width:15px;height:15px;display:block}
   .br-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
   .br-mini.three{grid-template-columns:repeat(3,1fr)}
   .br-mini.three.collapsed > *:nth-child(n+4){display:none}   /* 접힘: 한 줄(3개)만 */
@@ -1659,14 +1661,14 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div id="noticeBar"></div>
       <div id="brFilterBar"></div>
       <div class="br-sec" id="issueSec">
-        <h4>📈 요즘 인기주제 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
+        <h4><span class="sec-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></span>요즘 인기주제 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
         <div class="issue-note" id="issueNote"></div>
         <div class="issue-chips" id="issueChips"></div>
         <div class="br-mini three" id="brRecommend"></div>
         <button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button>
       </div>
       <div class="br-sec" id="popularSec">
-        <h4>🔥 오늘의 인기놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 인기놀이 관리</button></h4>
+        <h4><span class="sec-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1l1.7 1.7L12 21.5l7.1-7.1 1.7-1.7a5 5 0 0 0 0-7.1z"/></svg></span>오늘의 인기놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 인기놀이 관리</button></h4>
         <div class="br-mini three" id="brPopular"></div>
         <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
