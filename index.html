@@ -1252,6 +1252,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .post .photo{position:relative}
   .pcount{position:absolute;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;
     font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:12px}
+  .pcount .pc-ico{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
 
   /* ---------- clickable linking ---------- */
   .me-panel{cursor:pointer;transition:.12s}
@@ -2692,6 +2693,9 @@ const ICO_FILE='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stro
 let _publishing=false;
 let _commPublishing=false;
 /* 흑백 선 체크 아이콘 (얼굴 모자이크 상태 등에 사용) */
+/* 깔끔한 흑백(선) 아이콘: 목록 / 사진 */
+const LIST_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>';
+const PHOTO_ICO='<svg class="pc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15.5l-4.6-4.6a1 1 0 0 0-1.4 0L6.5 19.5"/></svg>';
 const CHK_ICO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.3 12.4l2.5 2.5 4.9-5.4"/></svg>';
 /* 흑백 선 카메라 아이콘 (놀이흐름 점에 이 글 사진 넣기) */
 const FNR_CAM='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
@@ -4990,7 +4994,7 @@ function folderDrop(ctx,targetId,container){
 function renderMyFolders(){renderFolderRow('upload',true);renderFolderRow('saved',true);}
 function tpostEl(p, removeFn){
   const el=document.createElement('div');el.className='tpost';
-  el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">📷 ${imagesOf(p).length}</span>`:''}
+  el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
     ${removeFn?'<button class="tp-x">✕</button>':''}<div class="tt">${p.title}</div>`;
   el.onclick=()=>{close_('folderOverlay');openPost(p);};
   if(removeFn){el.querySelector('.tp-x').onclick=e=>{e.stopPropagation();removeFn();};}
@@ -5143,7 +5147,7 @@ function renderRelGrid(sel,list,empty){
   if(!list.length){box.innerHTML=`<div class="empty">${empty}</div>`;return;}
   list.slice(0,6).forEach(q=>{const a=authorOf(q);
     const el=document.createElement('div');el.className='rel-post';
-    el.innerHTML=`<div class="rp-img"><img src="${q.img}" alt="">${imagesOf(q).length>1?`<span class="pcount">📷 ${imagesOf(q).length}</span>`:''}</div>
+    el.innerHTML=`<div class="rp-img"><img src="${q.img}" alt="">${imagesOf(q).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(q).length}</span>`:''}</div>
       <div class="rp-t">${esc((q.title||'놀이').replace(/^#/,''))}</div>
       <div class="rp-a">${a?a.name:''}</div><div class="rp-l">♡ ${(q.like||0).toLocaleString()}</div>`;
     el.onclick=()=>openPost(q);box.appendChild(el);});
@@ -5412,7 +5416,7 @@ function openProduct(s){
   $('#prodCount').textContent=plays.length;
   const g=$('#prodPlays');g.innerHTML='';
   plays.forEach(p=>{const a=authorOf(p);const el=document.createElement('div');el.className='tpost';
-    el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">📷 ${imagesOf(p).length}</span>`:''}
+    el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
       <div class="tt">${a?esc(a.name)+' · ':''}${esc((p.title||'놀이').replace(/^#/,''))}</div>`;
     el.onclick=()=>{['detailOverlay','productOverlay'].forEach(close_);openPost(p);};g.appendChild(el);});
   if(!plays.length)g.innerHTML='<div class="empty">아직 이 상품을 쓴 놀이가 없어요</div>';
@@ -9376,7 +9380,7 @@ function fillFolderFlowOrList(posts, listFiller, dragInfo){
     }
     if(canDrag){ const hint=document.createElement('div'); hint.className='fa-hint'; hint.style.cssText='display:block;margin:2px 0 8px'; hint.textContent='↕ 흐름 카드를 드래그하면 순서를 바꿀 수 있어요'; g.insertBefore(hint, g.firstChild); }
     // 3) 관리(순서변경·빼기)가 필요하면 목록으로 전환
-    const tg=document.createElement('button'); tg.type='button'; tg.className='fa-btn folder-flow-toggle'; tg.textContent='📋 전체를 목록으로 보기';
+    const tg=document.createElement('button'); tg.type='button'; tg.className='fa-btn folder-flow-toggle'; tg.innerHTML=LIST_ICO+' 전체를 목록으로 보기';
     tg.onclick=()=>{ g.innerHTML=''; listFiller(g);
       const back=document.createElement('button'); back.type='button'; back.className='fa-btn'; back.style.marginTop='8px'; back.textContent='흐름 도식으로 보기';
       back.onclick=()=>fillFolderFlowOrList(posts,listFiller,dragInfo); g.appendChild(back); };
