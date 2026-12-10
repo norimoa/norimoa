@@ -9047,35 +9047,44 @@ function flowNavHint(flow, host, curRefId){
   });
   return hasNav ? ' <span class="hint" style="font-weight:500">· 사진을 누르면 해당 놀이로 이동해요</span>' : '';
 }
-/* 이 글에 보여줄 흐름: photo=① 이 글 안의 흐름, link=② 이어지는 놀이(이 글이 만든 것, 없으면 이 글을 연결해 둔 다른 글의 흐름) */
+/* 이 글에 보여줄 흐름: photo=① 이 글 안의 흐름, links=② 이어지는 놀이들.
+   links = 이 글이 직접 만든 흐름(있으면 맨 앞) + 이 글을 점으로 연결해 둔 다른 글의 흐름 전부.
+   (예전에는 이 글에 직접 만든 흐름이 있으면 다른 글이 연결한 흐름을 안 보여줬음 → 이제 함께 보여줌) */
 function postFlowInfo(post){
   const own=postFlows(post.desc||'');
-  let link = own.link ? {flow:own.link, host:post} : null;
-  if(!link){
-    const meRef=postRefId(post);
-    const owner=allPosts().find(p=>{ const f=parseFlow(p.desc||'').flow; return f&&f.type&&(f.nodes||[]).some(n=>n.refId===meRef); });
-    if(owner) link={flow:parseFlow(owner.desc||'').flow, host:owner};
-  }
-  return {photo: own.photo?{flow:own.photo, host:post}:null, link};
+  const links=[];
+  if(own.link) links.push({flow:own.link, host:post, own:true});
+  const meRef=postRefId(post);
+  allPosts().forEach(p=>{
+    if(links.length>=4 || p===post || postRefId(p)===meRef || !canSeePost(p)) return;   // 남의 비공개 글의 흐름은 보여주지 않음
+    const f=parseFlow(p.desc||'').flow;
+    if(f&&f.type&&(f.nodes||[]).some(n=>n.refId===meRef)) links.push({flow:f, host:p});
+  });
+  return {photo: own.photo?{flow:own.photo, host:post}:null, link:links[0]||null, links};
+}
+/* 글 상세에 보여줄 흐름 카드 목록(위에서부터). 첫 장은 글 맨 위, 나머지는 글 맨 아래(댓글 위)에 표시 */
+function postFlowCards(post){
+  const I=postFlowInfo(post), cards=[];
+  if(I.photo) cards.push({kind:'photo', flow:I.photo.flow, host:I.photo.host, mine:true});
+  I.links.forEach((l,i)=>cards.push({kind:'link:'+i, flow:l.flow, host:l.host, mine:!!l.own && !I.photo}));
+  return cards;
 }
 /* where: 'top'(글 맨 위) / 'bottom'(글 맨 아래·댓글 위).
-   둘 다 있으면 위=이 놀이의 흐름, 아래=이어지는 놀이. 하나만 있으면 지금처럼 위에 '놀이 흐름' 하나 */
+   흐름이 하나뿐이면 위에 '놀이 흐름' 하나. 둘 이상이면 위=이 놀이의 흐름, 아래=이어지는 놀이(여러 개면 차례로) */
 function postFlowCardHTML(post, where){
   if(!post) return '';
-  const I=postFlowInfo(post), both=!!(I.photo&&I.link);
-  let kind;
-  if(where==='bottom'){ if(!both) return ''; kind='link'; }
-  else kind = I.photo ? 'photo' : (I.link ? 'link' : '');
-  if(!kind) return '';
-  const {flow,host}=I[kind];
-  const dia=flowDiagramFromData(flow.type, flow.nodes, true, {big:true, host, curRefId:postRefId(post)});
-  const title = both ? (kind==='photo'?'이 놀이의 흐름':'이어지는 놀이') : '놀이 흐름';
-  return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(flow, host, postRefId(post))}</div>${dia}</div>`:'';
+  const cards=postFlowCards(post); if(!cards.length) return '';
+  const multi=cards.length>1, cur=postRefId(post);
+  return (where==='bottom' ? cards.slice(1) : cards.slice(0,1)).map(c=>{
+    const dia=flowDiagramFromData(c.flow.type, c.flow.nodes, true, {big:true, host:c.host, curRefId:cur});
+    const title = !multi ? '놀이 흐름' : (c.mine ? '이 놀이의 흐름' : '이어지는 놀이');
+    return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${c.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(c.flow, c.host, cur)}</div>${dia}</div>`:'';
+  }).join('');
 }
 /* 놀이 흐름 크게 보기: 지금 보고 있는 글의 흐름을 큰 화면(가로 스크롤)으로 */
 function openFlowZoomCur(kind){
   const post=_currentPost; if(!post) return;
-  const I=postFlowInfo(post), pick=I[kind] || I.photo || I.link; if(!pick) return;
+  const cards=postFlowCards(post), pick=cards.find(c=>c.kind===kind) || cards.find(c=>c.kind.split(':')[0]===kind) || cards[0]; if(!pick) return;
   const host=pick.host, flow=pick.flow;
   // 크게 보기 = 한 줄로 쭉 펼쳐서(줄바꿈 없이) 각 단계를 큼직하게 → 좌우로 넘겨서 보기 (웹·모바일 공통으로 확실히 커짐)
   const dia=flowDiagramFromData(flow.type, flow.nodes, true, {big:true, host, curRefId:postRefId(post), noWrap:true});
