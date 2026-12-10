@@ -853,6 +853,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .imgr-post img,.imgr-post .ph{width:36px;height:36px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:#f6ddd8}
   .imgr-post .tt{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .imgr-out{color:#b04a4a;font-size:13px;font-weight:700}
+  .imgr-post .tt .pop-sub{display:block;font-size:11px;font-weight:500;color:var(--sub);margin-top:1px}
+  .imgr-post .tt .pop-sub b{color:#c0604d}
   .imgr-item{border:1px solid #eadfd8;border-radius:12px;padding:11px 13px;margin-bottom:10px;background:#fff}
   .imgr-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .imgr-head b{font-size:14.5px}
@@ -1664,7 +1666,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
         <button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button>
       </div>
       <div class="br-sec" id="popularSec">
-        <h4>🔥 오늘의 인기놀이</h4>
+        <h4>🔥 오늘의 인기놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 인기놀이 관리</button></h4>
         <div class="br-mini three" id="brPopular"></div>
         <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
@@ -2373,13 +2375,24 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   </div>
 </div>
 
+<!-- ============ (관리자) 오늘의 인기놀이 관리 모달 ============ -->
+<div class="overlay" id="popMgrOverlay" onclick="if(event.target===this)close_('popMgrOverlay')">
+  <div class="modal" style="max-width:560px;max-height:90vh;display:flex;flex-direction:column">
+    <div class="modal-head"><b>🛠 오늘의 인기놀이 관리</b><button class="x" onclick="close_('popMgrOverlay')">×</button></div>
+    <div class="up-body">
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">기본은 자동이에요. 최근 한 달(30일) 동안 조회수가 많은 놀이 6개가 보여요. 원하면 화살표로 순서를 바꾸거나 글을 직접 골라 넣을 수 있어요. 직접 고르거나 옮긴 글은 <b>고정</b>으로 앞쪽에 남고, 나머지 자리는 계속 자동으로 채워져요.</p>
+      <div id="popMgrList"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ============ (관리자) 이슈에 넣을 글 고르기 모달 ============ -->
 <div class="overlay" id="issuePickOverlay" onclick="if(event.target===this)close_('issuePickOverlay')">
   <div class="modal" style="max-width:560px;max-height:90vh;display:flex;flex-direction:column">
     <div class="modal-head"><b id="issuePickTitle">글 고르기</b><button class="x" onclick="close_('issuePickOverlay')">×</button></div>
     <div class="up-body">
       <input id="issuePickSearch" type="search" name="nolimoa-issuepick" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="놀이 제목·해시태그·선생님 이름 검색" oninput="renderIssuePick()" style="width:100%;border:1px solid #e7dcd6;border-radius:20px;padding:11px 15px;font-size:13.5px;background:#fafafb;margin-bottom:12px">
-      <p style="margin:0 0 10px;color:var(--sub);font-size:12.5px">글을 누르면 이슈에 추가/제거돼요. ✓ 표시된 글이 이 이슈에 들어가요.</p>
+      <p id="issuePickHint" style="margin:0 0 10px;color:var(--sub);font-size:12.5px">글을 누르면 이슈에 추가/제거돼요. ✓ 표시된 글이 이 이슈에 들어가요.</p>
       <div id="issuePickList"></div>
     </div>
   </div>
@@ -3570,7 +3583,7 @@ async function loadDbPosts(){
   // ② 나머지 부가 데이터(폴더·팔로잉·알림·공지·카테고리·행정자료실 등)는 병렬로
   await Promise.allSettled([
     loadUserData(), syncDraftsIn(), loadFollows(), loadNotifs(), loadNotices(),
-    loadFeaturedIssues(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
+    loadFeaturedIssues(), loadPopPick(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
   ]);
   reconcileMyPosts();   // 예전 글 저자 표시가 현재 프로필과 다르면 자동 보정
   if($('#v-comm').classList.contains('on'))renderCommunity();
@@ -3684,7 +3697,7 @@ async function loadEngagement(){
   // 최근 반응(이번 달 1일 또는 7일 전 중 더 이른 날부터)만 날짜로 걸러 따로 받는다 — '이번 주 인기'·'이 달의 인기 선생님' 계산용.
   // 전체를 받아 날짜로 거르면 표가 커졌을 때(한 번에 1000줄 제한) 최근 반응이 잘려서 빠지기 때문
   const monthStart=new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0);
-  const since=Date.now()-7*864e5, sinceIso=new Date(Math.min(+monthStart, since)).toISOString();
+  const since=Date.now()-7*864e5, since30=Date.now()-30*864e5, sinceIso=new Date(Math.min(+monthStart, since, since30)).toISOString();
   const recent=async(t,cols)=>{ const out=[]; try{
       for(let i=0;i<10;i++){ const r=await SB.from(t).select(cols+',created_at').gte('created_at',sinceIso).order('created_at',{ascending:false}).range(i*1000,i*1000+999);
         if(r.error || !r.data) break; out.push(...r.data); if(r.data.length<1000) break; }
@@ -3695,18 +3708,18 @@ async function loadEngagement(){
     recent('likes','post_id'), recent('comments','post_id'), recent('post_views','post_id'), recent('post_saves','post_id')
   ]);
   // wk = 최근 7일 반응 점수(글 인기순): 좋아요·저장 3점, 댓글 2점, 조회 1점 (전체 인기 점수와 같은 비중)
-  // mv = 이번 달 1일부터의 조회수 (이 달의 인기 선생님), wv = 최근 7일 조회수 (둘러보기 위쪽 인기 카드)
-  const wk={}, mv={}, wv={};
+  // mv = 이번 달 1일부터의 조회수 (이 달의 인기 선생님), wv = 최근 7일 조회수 ('요즘 인기주제' 카드), v30 = 최근 30일 조회수 ('오늘의 인기놀이')
+  const wk={}, mv={}, wv={}, v30={};
   const addRecent=(rows,w)=>rows.forEach(r=>{ const ts=r.created_at?new Date(r.created_at).getTime():0; if(ts>=since) wk[r.post_id]=(wk[r.post_id]||0)+w; });
   addRecent(RL,3); addRecent(RS,3); addRecent(RC,2); addRecent(RV,1);
-  RV.forEach(r=>{ const ts=r.created_at?new Date(r.created_at).getTime():0; if(ts>=+monthStart) mv[r.post_id]=(mv[r.post_id]||0)+1; if(ts>=since) wv[r.post_id]=(wv[r.post_id]||0)+1; });
+  RV.forEach(r=>{ const ts=r.created_at?new Date(r.created_at).getTime():0; if(ts>=+monthStart) mv[r.post_id]=(mv[r.post_id]||0)+1; if(ts>=since) wv[r.post_id]=(wv[r.post_id]||0)+1; if(ts>=since30) v30[r.post_id]=(v30[r.post_id]||0)+1; });
   L.forEach(r=>{like[r.post_id]=(like[r.post_id]||0)+1; if(authUser&&r.user_id===authUser.id)mine.add(r.post_id);});
   C.forEach(r=>cmt[r.post_id]=(cmt[r.post_id]||0)+1);
   V.forEach(r=>view[r.post_id]=(view[r.post_id]||0)+1);
   S.forEach(r=>sv[r.post_id]=(sv[r.post_id]||0)+1);
   D.forEach(r=>dl[r.url]=(dl[r.url]||0)+1);
   window._dlCounts=dl; // 첨부파일별 다운로드(받은 사람) 수
-  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;p.monthViews=mv[p.id]||0;p.weekViews=wv[p.id]||0;});
+  (window._dbPosts||[]).forEach(p=>{p.like=like[p.id]||0;p.liked=mine.has(p.id);p.cmt=cmt[p.id]||0;p.views=String(view[p.id]||0);p.saves=sv[p.id]||0;p.week=wk[p.id]||0;p.monthViews=mv[p.id]||0;p.weekViews=wv[p.id]||0;p.views30=v30[p.id]||0;});
 }
 /* ── 폰으로 알림 받기 (웹 푸시) ──
    서버 준비(Supabase의 push 함수 + supabase/push.sql)가 끝나기 전에는 스위치가 아예 보이지 않아요 */
@@ -5516,9 +5529,9 @@ function renderBrowse(){
   renderIssues();
   const pop=$('#brPopular');pop.innerHTML='';
   if(SB){
-    // 최근 7일 조회수 많은 순 (카드에 보이는 숫자도 최근 7일 조회수). 같으면 최근 7일 반응 → 전체 조회수 순 (2줄 = 6장까지)
-    const top=(window._dbPosts||[]).filter(canSeePost).filter(p=>!isTripPost(p)).sort(byViewsDesc).slice(0,6);
-    if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p)));
+    // 최근 한 달(30일) 조회수 많은 순 (카드에 보이는 숫자도 최근 한 달 조회수). 관리자가 고정한 글이 있으면 그 글이 먼저 (2줄 = 6장까지)
+    const top=popularList();
+    if(top.length) top.forEach(p=>pop.appendChild(miniCardPost(p, popViews(p))));
     else pop.innerHTML = _postsLoading
       ? '<div class="empty" style="grid-column:1/-1">불러오는 중…</div>'
       : '<div class="empty" style="grid-column:1/-1">아직 인기 놀이가 없어요</div>';
@@ -5526,6 +5539,7 @@ function renderBrowse(){
     brPopular.slice(0,6).forEach(c=>pop.appendChild(miniCard(c)));
   }
   setupMoreRow('brPopular','popMore');   // 한 줄만 보이고, 더 있으면 '더보기'
+  { const pb=$('#popMgrBtn'); if(pb)pb.style.display=(SB&&isAdmin())?'':'none'; }
   const tg=$('#brTags');tg.innerHTML='';
   const tags = SB ? popularTags(10) : brTagList;
   tags.forEach(tag=>{const s=document.createElement('button');s.className='br-tag';s.textContent='#'+noSpace(tag);
@@ -5699,7 +5713,7 @@ async function setIssueAuto(id, pid, on, quiet){
   catch(e){ window._issueAutoOff=prev; renderIssueMgr(); renderIssues(); toast('저장 실패: '+(e.message||e)); }
 }
 async function loadFeaturedIssues(){ if(!SB){window._adminIssues=[];return;} loadHiddenIssues(); loadIssueOrder().then(()=>{ try{ renderIssues(); }catch(e){} }); const offP=loadIssueAutoOff(); try{const {data}=await SB.from('featured_issues').select('*').order('sort',{ascending:true}).order('created_at',{ascending:true}); await offP; window._adminIssues=data||[];}catch(e){window._adminIssues=[];} }
-let _issuePickId=null;
+let _issuePickId=null, _pickMode='issue';   // 글 고르기 창: 'issue'(주제에 넣을 글) | 'pop'(오늘의 인기놀이에 고정할 글)
 function openIssueMgr(){ if(!isAdmin())return; renderIssueMgr(); open_('issueMgrOverlay'); }
 function renderIssueMgr(){
   const box=$('#issueMgrList'); if(!box)return; box.innerHTML='';
@@ -5856,13 +5870,14 @@ async function deleteFeaturedIssue(id){
     await loadFeaturedIssues(); renderIssueMgr(); renderIssues(); toast('이슈를 삭제했어요');
   }catch(e){toast('삭제 실패: '+(e.message||e));}
 }
-function openIssuePick(id){ _issuePickId=id; const a=(window._adminIssues||[]).find(x=>x.id===id);
+function openIssuePick(id){ _pickMode='issue'; _issuePickId=id; { const h=$('#issuePickHint'); if(h)h.textContent='글을 누르면 이슈에 추가/제거돼요. ✓ 표시된 글이 이 이슈에 들어가요.'; } const a=(window._adminIssues||[]).find(x=>x.id===id);
   const t=$('#issuePickTitle'); if(t)t.textContent=`'${a?a.label:''}'에 넣을 글 고르기`;
   const s=$('#issuePickSearch'); if(s)s.value=''; renderIssuePick(); open_('issuePickOverlay'); }
 function renderIssuePick(){
   const box=$('#issuePickList'); if(!box)return; box.innerHTML='';
-  const a=(window._adminIssues||[]).find(x=>x.id===_issuePickId); if(!a)return;
-  const chosen=new Set(a.post_ids||[]);
+  const popMode=_pickMode==='pop';
+  const a=popMode?null:(window._adminIssues||[]).find(x=>x.id===_issuePickId); if(!popMode&&!a)return;
+  const chosen=new Set(popMode?((window._popPick||{}).pins||[]):(a.post_ids||[]));
   const q=(($('#issuePickSearch')||{}).value||'').trim().toLowerCase();
   let list=(window._dbPosts||[]).slice();
   if(q)list=list.filter(p=>{const au=authorOf(p);return ((p.title||'')+(p.desc||'')+(p.tags||[]).join(' ')+' '+(p.categories||[]).join(' ')+((au&&au.name)||'')).toLowerCase().includes(q);});
@@ -5875,7 +5890,7 @@ function renderIssuePick(){
       <div class="rbody"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((p.title||'놀이').replace(/^#/,''))}</div>
       <div style="font-size:11.5px;color:var(--sub)">${esc((au&&au.name)||'선생님')}</div></div>
       <div class="rp-check">${on?'✓':'＋'}</div>`;
-    el.onclick=()=>toggleIssuePost(p.id);
+    el.onclick=()=>popMode?togglePopPin(p.id):toggleIssuePost(p.id);
     box.appendChild(el);
   });
 }
@@ -5890,10 +5905,105 @@ async function toggleIssuePost(pid){
     if(ids.has(pid) && ((window._issueAutoOff||{})[a.id]||[]).includes(pid)) setIssueAuto(a.id, pid, true, true);   // 다시 고른 글은 '뺀 글' 기록에서 지움
   }catch(e){toast('저장 실패: '+(e.message||e));}
 }
+
+/* ===== 오늘의 인기놀이 =====
+   기본(자동): 최근 한 달(30일) 조회수 많은 순 6개. 같으면 최근 7일 반응 → 전체 조회수 → 전체 인기 순.
+   관리자가 원하면 site_config 'popular_pick' = {pins:[글 id…], off:[글 id…]} 로 손봄
+   - pins: 앞쪽에 이 순서대로 고정해 보여줄 글 (직접 고르거나 순서를 옮긴 글)
+   - off : 인기놀이에서 뺀 글 (자동으로도 다시 안 들어옴)
+   고정하지 않은 나머지 자리는 계속 자동으로 채워진다 */
+const POP_MAX=6;
+window._popPick={pins:[],off:[]};
+function popViews(p){ return SB ? ((p&&p.views30)||0) : viewsNum(p); }
+function byPopViewsDesc(a,b){ return (popViews(b)-popViews(a)) || ((b.week||0)-(a.week||0)) || (viewsNum(b)-viewsNum(a)) || (popScore(b)-popScore(a)); }
+function popularAuto(){ return (window._dbPosts||[]).filter(canSeePost).filter(p=>!isTripPost(p)).sort(byPopViewsDesc); }
+function popPinnedPosts(){ const pk=window._popPick||{}, byId={}; (window._dbPosts||[]).forEach(p=>{ if(p.id)byId[p.id]=p; });
+  return (pk.pins||[]).map(id=>byId[id]).filter(p=>p&&canSeePost(p)).slice(0,POP_MAX); }
+function popularList(){
+  const pins=popPinnedPosts(), skip=new Set(pins.map(p=>p.id).concat((window._popPick||{}).off||[]));
+  return pins.concat(popularAuto().filter(p=>!skip.has(p.id))).slice(0,POP_MAX);
+}
+async function loadPopPick(){ if(!SB)return; try{ const {data}=await SB.from('site_config').select('value').eq('key','popular_pick').maybeSingle(); const v=(data&&data.value)||{};
+  const arr=x=>Array.isArray(x)?x.filter(i=>typeof i==='string'||typeof i==='number'):[]; window._popPick={pins:arr(v.pins),off:arr(v.off)}; }catch(e){} }
+/* 화면은 바로 바꾸고, 저장에 실패하면 되돌림 */
+async function setPopPick(next, msg){
+  if(!isAdmin()||!SB) return;
+  const prev=window._popPick||{pins:[],off:[]};
+  const redraw=()=>{ try{ renderBrowse(); }catch(e){} try{ renderPopMgr(); }catch(e){} try{ if(_pickMode==='pop') renderIssuePick(); }catch(e){} };
+  window._popPick={pins:(next.pins||[]).slice(0,POP_MAX), off:next.off||[]}; redraw();
+  try{ const {error}=await SB.from('site_config').upsert({key:'popular_pick', value:window._popPick, updated_at:new Date().toISOString()},{onConflict:'key'}); if(error) throw error; if(msg) toast(msg); }
+  catch(e){ window._popPick=prev; redraw(); toast('저장 실패: '+(e.message||e)); }
+}
+function openPopMgr(){ if(!isAdmin())return; renderPopMgr(); open_('popMgrOverlay'); }
+/* 화살표로 순서 바꾸기: 옮긴 뒤의 순서를 만들 수 있는 '가장 짧은 앞부분'만 고정 → 나머지는 계속 자동 */
+function movePop(i, d){
+  const ids=popularList().map(p=>p.id), j=i+d; if(j<0||j>=ids.length) return;
+  [ids[i],ids[j]]=[ids[j],ids[i]];
+  const off=(window._popPick||{}).off||[], auto=popularAuto().map(p=>p.id);
+  let k=0;
+  for(; k<ids.length; k++){ const skip=new Set(ids.slice(0,k).concat(off)); const rest=auto.filter(id=>!skip.has(id)).slice(0,ids.length-k);
+    if(rest.length===ids.length-k && rest.every((id,x)=>id===ids[k+x])) break; }
+  setPopPick({pins:ids.slice(0,k), off});
+}
+function removePop(pid){ const pk=window._popPick||{}; setPopPick({pins:(pk.pins||[]).filter(x=>x!==pid), off:(pk.off||[]).filter(x=>x!==pid).concat([pid])}, '인기놀이에서 뺐어요'); }
+function restorePop(pid){ const pk=window._popPick||{}; setPopPick({pins:pk.pins||[], off:(pk.off||[]).filter(x=>x!==pid)}, '다시 자동으로 들어올 수 있게 했어요'); }
+function unpinPop(pid){ const pk=window._popPick||{}; setPopPick({pins:(pk.pins||[]).filter(x=>x!==pid), off:pk.off||[]}, '고정을 풀었어요'); }
+function resetPop(){ if(!confirm('직접 정한 순서·고른 글·뺀 글을 모두 지우고 자동(최근 한 달 조회수 순)으로 되돌릴까요?')) return; setPopPick({pins:[],off:[]}, '자동으로 되돌렸어요'); }
+function togglePopPin(pid){
+  const pk=window._popPick||{}, pins=(pk.pins||[]).slice(), off=(pk.off||[]).filter(x=>x!==pid);
+  const shown=new Set(popPinnedPosts().map(p=>p.id));
+  if(pins.includes(pid)){ setPopPick({pins:pins.filter(x=>x!==pid), off}); return; }
+  const live=pins.filter(x=>shown.has(x));   // 지워졌거나 안 보이는 글은 고정에서 정리
+  if(live.length>=POP_MAX){ toast(`인기놀이는 ${POP_MAX}개까지 보여요. 먼저 다른 글의 고정을 풀어 주세요`); return; }
+  setPopPick({pins:live.concat([pid]), off}, '인기놀이에 넣었어요');
+}
+function openPopPick(){ _pickMode='pop';
+  const t=$('#issuePickTitle'); if(t)t.textContent='오늘의 인기놀이에 넣을 글 고르기';
+  const h=$('#issuePickHint'); if(h)h.textContent=`글을 누르면 인기놀이 앞쪽에 고정돼요(다시 누르면 풀려요). ✓ 표시된 글이 고정된 글이에요. ${POP_MAX}개까지 보여요.`;
+  const s=$('#issuePickSearch'); if(s)s.value=''; renderIssuePick(); open_('issuePickOverlay'); }
+function renderPopMgr(){
+  const box=$('#popMgrList'); if(!box) return; box.innerHTML='';
+  const UP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>';
+  const DN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const pk=window._popPick||{}, pinIds=new Set(popPinnedPosts().map(p=>p.id)), list=popularList();
+  const manual=pinIds.size>0 || (pk.off||[]).length>0;
+  const st=document.createElement('div'); st.className='imgr-acts'; st.style.cssText='margin:0 0 12px';
+  st.innerHTML=`<span class="imgr-cnt" style="flex:1;min-width:150px">${manual?`지금: 직접 손본 상태 (고정 ${pinIds.size}개${(pk.off||[]).length?` · 뺀 글 ${(pk.off||[]).length}개`:''})`:'지금: 자동 (최근 한 달 조회수 많은 순)'}</span>
+    <button class="fa-btn" data-act="pick">＋ 글 직접 고르기</button>${manual?'<button class="fa-btn" data-act="reset">자동으로 되돌리기</button>':''}`;
+  st.querySelector('[data-act=pick]').onclick=openPopPick;
+  if(manual) st.querySelector('[data-act=reset]').onclick=resetPop;
+  box.appendChild(st);
+  const h=document.createElement('div'); h.className='imgr-sec-h'; h.textContent='메인에 보이는 순서 (화살표로 위·아래 이동)'; box.appendChild(h);
+  if(!list.length){ const e=document.createElement('div'); e.className='empty'; e.style.cssText='padding:8px 4px'; e.textContent='아직 보여줄 놀이가 없어요'; box.appendChild(e); }
+  const wrap=document.createElement('div'); wrap.style.cssText='display:flex;flex-direction:column;gap:6px';
+  list.forEach((p,i)=>{
+    const pinned=pinIds.has(p.id), r=document.createElement('div'); r.className='imgr-post';
+    let th=''; try{ th=coverThumb(p); }catch(e){}
+    r.innerHTML=`<span class="no">${i+1}</span>`+(th?`<img src="${th}" alt="">`:'<span class="ph"></span>')+
+      `<span class="tt">${esc((p.title||'놀이').replace(/^#/,''))}<small class="pop-sub">${pinned?'<b>고정</b>':'자동'} · 한 달 조회 ${popViews(p).toLocaleString()}</small></span>`+
+      `<button class="imgr-mv" data-d="-1" aria-label="위로" title="위로"${i===0?' disabled':''}>${UP}</button>`+
+      `<button class="imgr-mv" data-d="1" aria-label="아래로" title="아래로"${i===list.length-1?' disabled':''}>${DN}</button>`+
+      `<button class="imgr-mv imgr-out" aria-label="인기놀이에서 빼기" title="인기놀이에서 빼기">✕</button>`;
+    r.querySelectorAll('.imgr-mv[data-d]').forEach(b=>b.onclick=()=>movePop(i, +b.dataset.d));
+    r.querySelector('.imgr-out').onclick=()=>removePop(p.id);
+    wrap.appendChild(r);
+  });
+  box.appendChild(wrap);
+  const byId={}; (window._dbPosts||[]).forEach(p=>{ if(p.id)byId[p.id]=p; });
+  const offs=(pk.off||[]).map(id=>byId[id]).filter(Boolean);
+  if(offs.length){
+    const h2=document.createElement('div'); h2.className='imgr-sec-h'; h2.style.marginTop='16px'; h2.textContent='뺀 놀이 (자동으로도 안 들어와요)'; box.appendChild(h2);
+    const w2=document.createElement('div'); w2.style.cssText='display:flex;flex-direction:column;gap:6px';
+    offs.forEach(p=>{ const r=document.createElement('div'); r.className='imgr-post'; let th=''; try{ th=coverThumb(p); }catch(e){}
+      r.innerHTML=(th?`<img src="${th}" alt="">`:'<span class="ph"></span>')+`<span class="tt">${esc((p.title||'놀이').replace(/^#/,''))}</span><button class="fa-btn" style="padding:6px 11px">되돌리기</button>`;
+      r.querySelector('button').onclick=()=>restorePop(p.id); w2.appendChild(r); });
+    box.appendChild(w2);
+  }
+}
 // 둘러보기 위쪽 작은 카드('요즘 인기주제'·'오늘의 인기놀이') 아래 숫자: 하트 수 대신 조회수(눈 아이콘)
 const MINI_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 function viewsNum(p){ return parseInt(String((p&&p.views)||'0').replace(/[^\d]/g,''),10)||0; }
-// 둘러보기 위쪽 인기 카드의 기준 = 최근 7일 조회수 (데모는 날짜 정보가 없어 전체 조회수)
+// '요즘 인기주제' 카드의 기준 = 최근 7일 조회수 (데모는 날짜 정보가 없어 전체 조회수). '오늘의 인기놀이'는 popViews(최근 30일)
 function recentViews(p){ return SB ? ((p&&p.weekViews)||0) : viewsNum(p); }
 // 최근 7일 조회수 많은 순. 같으면 최근 7일 반응 → 전체 조회수 → 전체 인기 순
 function byViewsDesc(a,b){ return (recentViews(b)-recentViews(a)) || ((b.week||0)-(a.week||0)) || (viewsNum(b)-viewsNum(a)) || (popScore(b)-popScore(a)); }
@@ -5919,9 +6029,9 @@ async function editCaption(p){
     renderBrowse(); toast('사진 밑 제목을 저장했어요');
   }catch(e){toast('저장 실패: '+(e.message||e));}
 }
-function miniCardPost(p){
+function miniCardPost(p, n){   // n: 카드 아래 조회수(안 주면 최근 7일 조회수)
   const el=document.createElement('div');el.className='mini-card';
-  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(recentViews(p))}`;
+  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(n!=null?n:recentViews(p))}`;
   el.onclick=()=>openPost(p);
   if(isAdmin()&&p.id){ const ce=el.querySelector('.cap-edit'); if(ce)ce.onclick=(e)=>{e.stopPropagation();editCaption(p);}; }
   return el;
