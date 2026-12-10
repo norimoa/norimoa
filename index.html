@@ -9122,8 +9122,8 @@ function layoutFlowSub(card){
   const g=cur.closest('g')||cur, gb=g.getBoundingClientRect();
   const marks=[...svg.querySelectorAll('circle.fd-ring, circle.fd-dot, circle.fd-center')], texts=[...svg.querySelectorAll('text')];
   const addLine=(cls,l,t,wd,ht)=>{ const ln=document.createElement('div'); ln.className='flow-sub-line'+cls; ln.style.left=(l-cr.left-bl)+'px'; ln.style.top=(t-cr.top-bt)+'px'; if(wd!=null)ln.style.width=wd+'px'; if(ht!=null)ln.style.height=ht+'px'; card.appendChild(ln); };
-  // ── 1) 점 바로 밑(큰 박스) ──
-  const w=Math.min(cW, Math.max(230, Math.round(cW*(window.innerWidth<700?1:.7))));
+  // ── 1) 점 바로 밑(카드 폭에 꽉 차는 큰 박스) ──
+  const w=cW;   // 컴퓨터·휴대폰 모두 카드 폭에 꽉 차게(점 이름이 읽히는 크기)
   const left=Math.max(0, Math.min(kx-cL-w/2, cW-w));
   let clear=true;   // 분홍 점 아래로 곧게 내려갈 수 있는지
   marks.concat(texts).forEach(el=>{ if(g.contains(el)) return; const b=el.getBoundingClientRect(); if(b.left<kx+4 && b.right>kx-4 && b.top>gb.bottom-2) clear=false; });
