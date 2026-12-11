@@ -1397,7 +1397,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .post-sticky-head .post-topbar{position:static;top:auto;margin-bottom:8px;z-index:auto}
   @media(min-width:981px){ .br-topbar.topbar-sub{display:none} }
   @media(max-width:980px){   /* 모바일 상세 화면: 고정 상단바 바로 아래에 '뒤로' 바가 붙음 */
-    .post-sticky-head{top:var(--tbh,58px)}
+    .post-sticky-head{top:var(--tbh,58px);margin-left:-18px;margin-right:-18px;padding-left:18px;padding-right:18px}   /* 상단바처럼 화면 너비 꽉 채움 */
     .view>.post-topbar{top:calc(var(--tbh,58px) + 4px)}
   }
   #detailDock{margin-bottom:14px}
@@ -1549,7 +1549,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     .mob-brand svg{border-radius:7px;flex:0 0 auto}
     .mob-brand .wordmark{height:25px;width:auto;display:block}
     /* 모바일 상단바: [카테고리]·[가운데 로고]·[검색]·[알림] 한 줄, 검색 누르면 아래에 검색창 펼쳐짐 */
-    .br-topbar{position:sticky;top:0;z-index:40;background:var(--bg);padding:9px 0;margin-bottom:12px;flex-wrap:wrap;gap:6px}
+    .br-topbar{position:sticky;top:0;z-index:40;background:var(--bg);padding:9px 18px;margin:0 -18px 12px;flex-wrap:wrap;gap:6px}   /* 좌우 여백까지 덮어 화면 너비를 꽉 채움(스크롤 때 옆으로 내용이 비치지 않게) */
     .br-topbar .bt-cat,.br-topbar .bt-rank,.br-topbar .bt-bell,.br-topbar .bt-search{width:40px;height:40px;font-size:18px}
     .br-topbar .mob-brand{order:0;position:absolute;left:50%;transform:translateX(-50%);top:9px;height:40px;margin:0}   /* 완전 가운데 */
     .br-topbar .bt-cat{order:1}
