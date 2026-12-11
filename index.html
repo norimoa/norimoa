@@ -158,6 +158,13 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .sb-thumbs img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:9px;display:block;background:#eee}
   .sb-go{display:block;margin-top:10px;text-align:right;color:var(--coral-tx);font-size:12.5px;font-weight:700;cursor:pointer}
   .sb-none{font-size:12.5px;color:var(--sub);padding:6px 0 2px;line-height:1.6}
+  /* 모바일: 같은 박스를 '오늘의 인기놀이' 아래에 옆으로 넘기는 카드로 */
+  .mb-sec{display:none}
+  .mb-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:18px;margin:0 -18px;padding:2px 18px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+  .mb-row::-webkit-scrollbar{display:none}
+  .mb-row .mb-card{flex:0 0 min(76%,320px);min-width:0;scroll-snap-align:start;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:12px;box-sizing:border-box}
+  .mb-row .mb-card h4{font-size:13.5px;margin:0 0 9px;display:flex;align-items:center;gap:7px}
+  .mb-row .mb-card .sb-photo{aspect-ratio:16/10}
   .rank{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13.5px}
   .rank .n{color:var(--coral-tx);font-weight:700;width:14px}
   .rank .ic{width:22px;text-align:center}
@@ -1514,6 +1521,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     .app{grid-template-columns:1fr}
     .side,.right{position:static}
     .right{max-height:none;overflow:visible;padding:0;margin:0;scrollbar-gutter:auto}
+    .right .sb{display:none!important}          /* 모바일에서는 아래쪽 박스 대신 위쪽 카드 줄로 보여줌 */
+    .mb-sec{display:block}
+    .mb-sec.empty{display:none}
     .side{display:none}
     .right{display:none}
     body.nav-browse .right{display:flex;margin-top:22px}   /* 모바일: 둘러보기 화면 아래쪽에 '인기' 섹션 보이게 */
@@ -1716,6 +1726,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
         <div class="br-mini three" id="brPopular"></div>
         <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
+      <!-- 모바일 전용: 환경구성·추천 상품·체험학습 미리보기를 옆으로 넘겨 보는 카드 줄 (웹에서는 오른쪽 줄에 보임) -->
+      <div class="br-sec mb-sec empty" id="mbRowSec"><div class="mb-row" id="mbRow"></div></div>
       <div class="br-tags" id="brTags"></div>
       <div id="browseFeed"></div>
     </section>
@@ -1944,8 +1956,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       </div>
     </div>
     <div class="panel" id="topTeachersPanel"></div>
-    <div class="panel sb" id="sbProd" style="display:none"></div>
     <div class="panel sb" id="sbEnv" style="display:none"></div>
+    <div class="panel sb" id="sbProd" style="display:none"></div>
     <div class="panel sb" id="sbTrip" style="display:none"></div>
   </aside>
 </div>
@@ -6051,36 +6063,41 @@ function sbCover(p){ const im=imagesOf(p).filter(x=>x&&x.img); return im.find(x=
 function renderSideBoxes(){
   const admin=isAdmin(), ed=k=>admin?`<button class="sb-edit" type="button" onclick="event.stopPropagation();openSbPick('${k}')">✎ 수정</button>`:'';
   const head=(k,t)=>`<h4><span class="sec-bar"></span>${t}${ed(k)}</h4>`;
-  const show=(el,on)=>{ if(el) el.style.display=on?'':'none'; };
-  // ① 오늘의 추천 상품: 구매 링크를 태그한 사진 + 상품 이름
-  const pe=$('#sbProd'), cp=sbCurProd();
-  if(pe){ show(pe, !!cp||admin);
-    if(!cp) pe.innerHTML=head('prod','오늘의 추천 상품')+'<div class="sb-none">구매 링크가 걸린 상품이 아직 없어요.</div>';
-    else { const x=Math.max(0,Math.min(100,+cp.sp.x||50)), y=Math.max(0,Math.min(100,+cp.sp.y||50)), mall=spotMall(cp.sp);
-      pe.innerHTML=head('prod','오늘의 추천 상품')+`<div class="sb-photo" title="상품 자세히 보기"><img alt="" loading="lazy" decoding="async" style="object-position:${x}% ${y}%"><span class="sb-pin" style="left:${x}%;top:${y}%">+</span></div>
-        <div class="sb-prod"><div class="nm"><b>${esc(cp.sp.name)}</b>${mall?`<small>${esc(mall)}</small>`:''}</div><a class="sb-buy" target="_blank" rel="noopener noreferrer">구매하기 ↗</a></div>
-        <div class="sb-from">이 상품을 쓴 놀이 · <b>${esc(sbPostTitle(cp.p))}</b></div>`;
-      pe.querySelector('.sb-photo img').src=cp.im.img; pe.querySelector('.sb-buy').href=sbUrl(cp.sp.url);
-      pe.querySelector('.sb-photo').onclick=()=>openProduct(cp.sp); pe.querySelector('.sb-prod .nm').onclick=()=>openProduct(cp.sp);
-      pe.querySelector('.sb-from').onclick=()=>openPost(cp.p); } }
-  // ② 환경구성 모아보기: 큰 사진 1장 + 작은 사진 3장 → 사진은 그 글의 그 사진으로, 아래 글씨는 모아보기로
-  const ee=$('#sbEnv'), ce=sbCurEnv();
-  if(ee){ show(ee, ce.list.length>0||admin);
-    if(!ce.list.length) ee.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>';
-    else { const m=ce.list[0], th=ce.list.slice(1,4);
-      ee.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
-        ${th.length?`<div class="sb-thumbs">${th.map(t=>`<img alt="" loading="lazy" decoding="async" title="${esc(sbPostTitle(t.p))}">`).join('')}</div>`:''}
-        <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
-      ee.querySelector('.sb-photo img').src=m.im.img; ee.querySelector('.sb-photo').onclick=()=>sbOpenPhoto(m.p,m.ii);   // 사진을 누르면 그 글의 그 사진으로
-      ee.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; g.onclick=()=>sbOpenPhoto(th[i].p,th[i].ii); }); } }
-  // ③ 체험학습 모아보기: 대표 사진 + 장소 이름·지역 → 사진은 그 글로, 아래 글씨는 모아보기로
-  const te=$('#sbTrip'), ct=sbCurTrip();
-  if(te){ show(te, !!ct||admin);
-    if(!ct) te.innerHTML=head('trip','체험학습 모아보기')+'<div class="sb-none">체험학습 글이 아직 없어요.</div>';
-    else { const sub=sbTripSub(ct.p), cv=sbCover(ct.p), go=()=>openTrip(sub.cat);
-      te.innerHTML=head('trip','체험학습 모아보기')+`<div class="sb-photo" title="이 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(ct.p))}</span><small>${esc(sub.text)}</small></div></div>
-        <span class="sb-go">체험학습 모아보기 ›</span>`;
-      te.querySelector('.sb-photo img').src=cv?cv.img:''; te.querySelector('.sb-photo').onclick=()=>openPost(ct.p); te.querySelector('.sb-go').onclick=go; } }
+  const cp=sbCurProd(), ce=sbCurEnv(), ct=sbCurTrip();
+  // 각 박스 내용 채우기 (el: 웹 오른쪽 박스 또는 모바일 카드, mob: 모바일 카드면 간단하게)
+  // 환경구성 모아보기: 큰 사진 1장 (+ 웹은 작은 사진 3장) → 사진은 그 글의 그 사진으로, 아래 글씨는 모아보기로
+  const fillEnv=(el,mob)=>{
+    if(!ce.list.length){ el.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>'; return; }
+    const m=ce.list[0], th=mob?[]:ce.list.slice(1,4);
+    el.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
+      ${th.length?`<div class="sb-thumbs">${th.map(t=>`<img alt="" loading="lazy" decoding="async" title="${esc(sbPostTitle(t.p))}">`).join('')}</div>`:''}
+      <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
+    el.querySelector('.sb-photo img').src=m.im.img; el.querySelector('.sb-photo').onclick=()=>sbOpenPhoto(m.p,m.ii);
+    el.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; g.onclick=()=>sbOpenPhoto(th[i].p,th[i].ii); }); };
+  // 오늘의 추천 상품: 구매 링크를 태그한 사진 + 상품 이름
+  const fillProd=(el,mob)=>{
+    if(!cp){ el.innerHTML=head('prod','오늘의 추천 상품')+'<div class="sb-none">구매 링크가 걸린 상품이 아직 없어요.</div>'; return; }
+    const x=Math.max(0,Math.min(100,+cp.sp.x||50)), y=Math.max(0,Math.min(100,+cp.sp.y||50)), mall=spotMall(cp.sp);
+    el.innerHTML=head('prod','오늘의 추천 상품')+`<div class="sb-photo" title="상품 자세히 보기"><img alt="" loading="lazy" decoding="async" style="object-position:${x}% ${y}%"><span class="sb-pin" style="left:${x}%;top:${y}%">+</span></div>
+      <div class="sb-prod"><div class="nm"><b>${esc(cp.sp.name)}</b>${mall?`<small>${esc(mall)}</small>`:''}</div><a class="sb-buy" target="_blank" rel="noopener noreferrer">구매하기 ↗</a></div>
+      ${mob?'':`<div class="sb-from">이 상품을 쓴 놀이 · <b>${esc(sbPostTitle(cp.p))}</b></div>`}`;
+    el.querySelector('.sb-photo img').src=cp.im.img; el.querySelector('.sb-buy').href=sbUrl(cp.sp.url);
+    el.querySelector('.sb-photo').onclick=()=>openProduct(cp.sp); el.querySelector('.sb-prod .nm').onclick=()=>openProduct(cp.sp);
+    const fr=el.querySelector('.sb-from'); if(fr) fr.onclick=()=>openPost(cp.p); };
+  // 체험학습 모아보기: 대표 사진 + 글 제목·지역 → 사진은 그 글로, 아래 글씨는 모아보기로
+  const fillTrip=(el)=>{
+    if(!ct){ el.innerHTML=head('trip','체험학습 모아보기')+'<div class="sb-none">체험학습 글이 아직 없어요.</div>'; return; }
+    const sub=sbTripSub(ct.p), cv=sbCover(ct.p);
+    el.innerHTML=head('trip','체험학습 모아보기')+`<div class="sb-photo" title="이 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(ct.p))}</span><small>${esc(sub.text)}</small></div></div>
+      <span class="sb-go">체험학습 모아보기 ›</span>`;
+    el.querySelector('.sb-photo img').src=cv?cv.img:''; el.querySelector('.sb-photo').onclick=()=>openPost(ct.p); el.querySelector('.sb-go').onclick=()=>openTrip(sub.cat); };
+  // 순서: 환경구성 → 추천 상품 → 체험학습. 보여 줄 것이 없는 박스는 방문자에게 숨김(관리자에게는 안내 문구)
+  const boxes=[['env','#sbEnv',fillEnv,ce.list.length>0],['prod','#sbProd',fillProd,!!cp],['trip','#sbTrip',fillTrip,!!ct]];
+  boxes.forEach(([k,q,fn,has])=>{ const el=$(q); if(!el) return; el.style.display=(has||admin)?'':'none'; fn(el,false); });   // 웹: 오른쪽 줄
+  const row=$('#mbRow'), sec=$('#mbRowSec');                                                                              // 모바일: 인기놀이 아래 카드 줄
+  if(row&&sec){ const keep=row.scrollLeft; row.innerHTML='';
+    boxes.forEach(([k,q,fn,has])=>{ if(!(has||admin)) return; const c=document.createElement('div'); c.className='mb-card sb mb-'+k; fn(c,true); row.appendChild(c); });
+    sec.classList.toggle('empty', !row.children.length); row.scrollLeft=keep; }
 }
 /* 글을 열고, 그 글 안의 ii번째 사진이 화면 가운데 오도록 이동.
    글은 맨 위에서 열리고(사진이 늦게 뜨면 위치도 밀림) 전체 사진이 나중에 도착하기도 해서, 잠깐 동안 위치를 다시 맞춰 줌. 사용자가 직접 스크롤하면 바로 멈춤 */
