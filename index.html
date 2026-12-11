@@ -140,8 +140,6 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .panel h4{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
   /* 오른쪽 줄: 오늘의 추천 상품 · 환경구성 모아보기 · 체험학습 모아보기 */
   .sb h4{gap:7px}
-  .sb h4 .sec-dot{width:24px;height:24px}
-  .sb h4 .sec-dot svg{width:14px;height:14px}
   .sb-edit{margin-left:auto;border:1px solid #eec6c9;background:var(--pink-bg);color:var(--coral-tx);border-radius:9px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
   .sb-photo{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:4/3;background:#eee;cursor:pointer}
   .sb-photo img{width:100%;height:100%;object-fit:cover;display:block}
@@ -1557,8 +1555,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .rank-body .panel{box-shadow:none;border:1px solid #efe7e2}
   .br-sec{margin-bottom:20px}
   .br-sec h4{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:7px}
-  .sec-dot{width:26px;height:26px;border-radius:50%;background:var(--pink-bg);color:var(--coral-tx);display:inline-grid;place-items:center;flex:0 0 auto}   /* 제목 앞 분홍 동그라미 아이콘 */
-  .sec-dot svg{width:15px;height:15px;display:block}
+  .sec-bar{width:4px;height:17px;border-radius:3px;background:#e9a7b6;flex:0 0 auto;display:inline-block;margin-right:2px}   /* 제목 앞 분홍 막대 */
   .br-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
   .br-mini.three{grid-template-columns:repeat(3,1fr)}
   .br-mini.three.collapsed > *:nth-child(n+4){display:none}   /* 접힘: 한 줄(3개)만 */
@@ -1708,14 +1705,14 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div id="noticeBar"></div>
       <div id="brFilterBar"></div>
       <div class="br-sec" id="issueSec">
-        <h4><span class="sec-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg></span>요즘 인기주제 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
+        <h4><span class="sec-bar"></span>요즘 인기주제 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
         <div class="issue-note" id="issueNote"></div>
         <div class="issue-chips" id="issueChips"></div>
         <div class="br-mini three" id="brRecommend"></div>
         <button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button>
       </div>
       <div class="br-sec" id="popularSec">
-        <h4><span class="sec-dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1l1.7 1.7L12 21.5l7.1-7.1 1.7-1.7a5 5 0 0 0 0-7.1z"/></svg></span>오늘의 인기놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 인기놀이 관리</button></h4>
+        <h4><span class="sec-bar"></span>오늘의 인기놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 인기놀이 관리</button></h4>
         <div class="br-mini three" id="brPopular"></div>
         <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
@@ -5604,7 +5601,7 @@ function renderTopTeachers(){
   const top=Object.values(map).filter(t=>t.score>0).sort((a,b)=>b.score-a.score).slice(0,5);   // 이번 달 반응이 없는 선생님(0점)은 순위에 넣지 않음
   window.__topT={}; top.forEach(t=>window.__topT[t.key]=t.post);
   const TEYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  let html='<h4>🏆 이 달의 인기 선생님</h4>';
+  let html='<h4><span class="sec-bar"></span>이 달의 인기 선생님</h4>';
   if(!top.length || top[0].score===0){ html+=`<div class="empty" style="padding:8px 0;font-size:12.5px">${SB?'이번 달 순위가 모이는 중이에요':'아직 순위가 모이는 중이에요'}</div>`; }
   else top.forEach((t,i)=>{
     const a=t.a||{};
@@ -6018,11 +6015,6 @@ async function toggleIssuePost(pid){
    = {prod:{key,pid}|null, env:[{pid,ii}…](맨 앞이 큰 사진, 최대 4장), trip:{pid}|null} */
 window._sideBoxes={prod:null,env:[],trip:null};
 let _sbPickKind='';
-const SB_ICO={
-  prod:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.3" fill="currentColor"/></svg>',
-  env:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></svg>',
-  trip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="14" rx="2.5"/><path d="M4 11h16"/><path d="M8 17v3"/><path d="M16 17v3"/><circle cx="8" cy="14" r=".6" fill="currentColor"/><circle cx="16" cy="14" r=".6" fill="currentColor"/></svg>'
-};
 function sbDay(){ const d=new Date(); return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5); }   // 날짜가 바뀌면 +1 (자동 추천을 날마다 바꾸는 데 씀)
 function sbPostTitle(p){ return String((p&&p.title)||'놀이').replace(/^#/,''); }
 function sbUrl(u){ u=String(u||'').trim(); if(!u||/[\s"'<>]/.test(u)) return ''; if(!/^https?:\/\//i.test(u)) u='https://'+u;
@@ -6058,7 +6050,7 @@ function sbTripSub(p){ const v=tripValsOf(p)||{}; const cat=(p.categories||[]).c
 function sbCover(p){ const im=imagesOf(p).filter(x=>x&&x.img); return im.find(x=>x.cover===true)||im[0]||null; }
 function renderSideBoxes(){
   const admin=isAdmin(), ed=k=>admin?`<button class="sb-edit" type="button" onclick="event.stopPropagation();openSbPick('${k}')">✎ 수정</button>`:'';
-  const head=(k,t)=>`<h4><span class="sec-dot">${SB_ICO[k]}</span>${t}${ed(k)}</h4>`;
+  const head=(k,t)=>`<h4><span class="sec-bar"></span>${t}${ed(k)}</h4>`;
   const show=(el,on)=>{ if(el) el.style.display=on?'':'none'; };
   // ① 오늘의 추천 상품: 구매 링크를 태그한 사진 + 상품 이름
   const pe=$('#sbProd'), cp=sbCurProd();
