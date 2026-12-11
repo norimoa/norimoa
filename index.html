@@ -6063,23 +6063,47 @@ function renderSideBoxes(){
       pe.querySelector('.sb-photo img').src=cp.im.img; pe.querySelector('.sb-buy').href=sbUrl(cp.sp.url);
       pe.querySelector('.sb-photo').onclick=()=>openProduct(cp.sp); pe.querySelector('.sb-prod .nm').onclick=()=>openProduct(cp.sp);
       pe.querySelector('.sb-from').onclick=()=>openPost(cp.p); } }
-  // ② 환경구성 모아보기: 큰 사진 1장 + 작은 사진 3장 → 누르면 모아보기로
+  // ② 환경구성 모아보기: 큰 사진 1장 + 작은 사진 3장 → 사진은 그 글의 그 사진으로, 아래 글씨는 모아보기로
   const ee=$('#sbEnv'), ce=sbCurEnv();
   if(ee){ show(ee, ce.list.length>0||admin);
     if(!ce.list.length) ee.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>';
     else { const m=ce.list[0], th=ce.list.slice(1,4);
-      ee.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" onclick="openEnv()"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
-        ${th.length?`<div class="sb-thumbs" onclick="openEnv()">${th.map(()=>'<img alt="" loading="lazy" decoding="async">').join('')}</div>`:''}
+      ee.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
+        ${th.length?`<div class="sb-thumbs">${th.map(t=>`<img alt="" loading="lazy" decoding="async" title="${esc(sbPostTitle(t.p))}">`).join('')}</div>`:''}
         <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
-      ee.querySelector('.sb-photo img').src=m.im.img; ee.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; }); } }
-  // ③ 체험학습 모아보기: 대표 사진 + 장소 이름·지역 → 누르면 모아보기로
+      ee.querySelector('.sb-photo img').src=m.im.img; ee.querySelector('.sb-photo').onclick=()=>sbOpenPhoto(m.p,m.ii);   // 사진을 누르면 그 글의 그 사진으로
+      ee.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; g.onclick=()=>sbOpenPhoto(th[i].p,th[i].ii); }); } }
+  // ③ 체험학습 모아보기: 대표 사진 + 장소 이름·지역 → 사진은 그 글로, 아래 글씨는 모아보기로
   const te=$('#sbTrip'), ct=sbCurTrip();
   if(te){ show(te, !!ct||admin);
     if(!ct) te.innerHTML=head('trip','체험학습 모아보기')+'<div class="sb-none">체험학습 글이 아직 없어요.</div>';
     else { const sub=sbTripSub(ct.p), cv=sbCover(ct.p), go=()=>openTrip(sub.cat);
-      te.innerHTML=head('trip','체험학습 모아보기')+`<div class="sb-photo"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(ct.p))}</span><small>${esc(sub.text)}</small></div></div>
+      te.innerHTML=head('trip','체험학습 모아보기')+`<div class="sb-photo" title="이 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(ct.p))}</span><small>${esc(sub.text)}</small></div></div>
         <span class="sb-go">체험학습 모아보기 ›</span>`;
-      te.querySelector('.sb-photo img').src=cv?cv.img:''; te.querySelector('.sb-photo').onclick=go; te.querySelector('.sb-go').onclick=go; } }
+      te.querySelector('.sb-photo img').src=cv?cv.img:''; te.querySelector('.sb-photo').onclick=()=>openPost(ct.p); te.querySelector('.sb-go').onclick=go; } }
+}
+/* 글을 열고, 그 글 안의 ii번째 사진이 화면 가운데 오도록 이동.
+   글은 맨 위에서 열리고(사진이 늦게 뜨면 위치도 밀림) 전체 사진이 나중에 도착하기도 해서, 잠깐 동안 위치를 다시 맞춰 줌. 사용자가 직접 스크롤하면 바로 멈춤 */
+let _sbJumpT=null;
+function sbOpenPhoto(p, ii){
+  openPost(p);
+  if(_sbJumpT){ clearInterval(_sbJumpT); _sbJumpT=null; }
+  if(curViewId()!=='post' || _currentPost!==p) return;   // 로그인 안내 등으로 글이 안 열린 경우
+  const t0=Date.now(); let stable=0, stopped=false;
+  const stop=()=>{ if(stopped) return; stopped=true; clearInterval(_sbJumpT); _sbJumpT=null; ['wheel','touchstart','keydown','mousedown'].forEach(ev=>window.removeEventListener(ev,stop,true)); };
+  ['wheel','touchstart','keydown','mousedown'].forEach(ev=>window.addEventListener(ev,stop,{capture:true,passive:true}));
+  const tick=()=>{
+    const age=Date.now()-t0;
+    if(curViewId()!=='post' || _currentPost!==p || age>8000) return stop();
+    const el=document.querySelector(`#postBody .pf-photo[onclick="pfPhotoClick(${ii})"]`);
+    if(!el){ if(p._full!==false && age>1500) stop(); return; }   // 전체 사진이 아직 안 왔으면 기다림
+    const r=el.getBoundingClientRect(), want=Math.max(0, Math.round(r.top+window.scrollY-Math.max(70,(window.innerHeight-r.height)/2)));
+    const maxY=Math.max(0, document.documentElement.scrollHeight-window.innerHeight), y=Math.min(want,maxY);
+    if(Math.abs(window.scrollY-y)>2){ window.scrollTo(0,y); stable=0; }
+    else if(++stable>=6 && [...document.querySelectorAll('#postBody .pf-photo img')].every(g=>g.complete)) stop();   // 사진이 다 뜨고 위치가 안 바뀌면 끝
+  };
+  requestAnimationFrame(()=>requestAnimationFrame(tick));   // 글을 여는 쪽의 '맨 위로' 처리 다음에
+  _sbJumpT=setInterval(tick,120);
 }
 async function loadSideBoxes(){ if(!SB) return;
   try{ const {data,error}=await SB.from('site_config').select('value').eq('key','side_boxes').maybeSingle(); if(error) return; const v=(data&&data.value)||{};
