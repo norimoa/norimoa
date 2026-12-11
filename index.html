@@ -5683,7 +5683,7 @@ function renderIssues(){
   }
   const rec=$('#brRecommend');rec.innerHTML='';
   if(matches.length){
-    matches.slice().sort(byViewsDesc).slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 최근 7일 조회수 많은 순으로 최대 6장(2줄)까지
+    matches.slice().sort(byViewsDesc).slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 최근 7일 조회수 많은 순으로 최대 6장(2줄)까지 (카드에 보이는 숫자는 누적 조회수)
   }else if(_postsLoading){
     rec.innerHTML='<div class="placeholder loading-ph" style="grid-column:1/-1"><div class="ld-spin"></div>놀이를 불러오는 중이에요…<br><span class="ld-sub">잠시만 기다려 주세요 🌿</span></div>';
   }else{
@@ -6389,9 +6389,9 @@ async function editCaption(p){
     renderBrowse(); toast('사진 밑 제목을 저장했어요');
   }catch(e){toast('저장 실패: '+(e.message||e));}
 }
-function miniCardPost(p, n){   // n: 카드 아래 조회수(안 주면 최근 7일 조회수)
+function miniCardPost(p, n){   // n: 카드 아래 조회수(안 주면 누적 조회수)
   const el=document.createElement('div');el.className='mini-card';
-  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(n!=null?n:recentViews(p))}`;
+  el.innerHTML=`<div class="mimg"><img src="${coverThumb(p)}" loading="lazy" decoding="async">${(isAdmin()&&p.id)?'<button class="cap-edit" title="사진 밑 제목 수정">✎</button>':''}</div><div class="mtitle">${esc(capText(p))}</div>${miniViews(n!=null?n:viewsNum(p))}`;
   el.onclick=()=>openPost(p);
   if(isAdmin()&&p.id){ const ce=el.querySelector('.cap-edit'); if(ce)ce.onclick=(e)=>{e.stopPropagation();editCaption(p);}; }
   return el;
