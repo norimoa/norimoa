@@ -6071,7 +6071,7 @@ function renderSideBoxes(){
   const fillEnv=(el,mob)=>{
     if(!ce.list.length){ el.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>'; return; }
     const m=ce.list[0], th=mob?[]:ce.list.slice(1,4);
-    el.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span><small>환경구성 사진 ${ce.total.toLocaleString()}장</small></div></div>
+    el.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span></div></div>
       ${th.length?`<div class="sb-thumbs">${th.map(t=>`<img alt="" loading="lazy" decoding="async" title="${esc(sbPostTitle(t.p))}">`).join('')}</div>`:''}
       <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
     el.querySelector('.sb-photo img').src=m.im.img; el.querySelector('.sb-photo').onclick=()=>sbOpenPhoto(m.p,m.ii);
