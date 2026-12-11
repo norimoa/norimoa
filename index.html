@@ -1569,9 +1569,11 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .br-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
   .br-mini.three{grid-template-columns:repeat(3,1fr)}
   .br-mini.three.collapsed > *:nth-child(n+4){display:none}   /* 접힘: 한 줄(3개)만 */
-  .more-row{display:inline-block;flex:0 0 auto;margin:0 0 0 auto;border:1px solid var(--line);background:#fff;color:var(--coral-tx);
+  /* '더보기': 카드 바로 아래 오른쪽 끝에 붙임. 아래쪽은 음수 여백으로 다음 줄(제목·해시태그)과의 빈 칸에 들어가 한 줄을 따로 차지하지 않음 */
+  .more-row{display:block;position:relative;z-index:1;margin:4px 0 -26px auto;border:1px solid var(--line);background:#fff;color:var(--coral-tx);
     border-radius:20px;padding:3px 11px;font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;font-family:inherit;cursor:pointer}
   .more-row:hover{background:#faf6f3}
+  #popMore{margin-bottom:-12px}   /* 아래 해시태그 버튼과는 조금 띄움 */
   .feed-more{display:block;width:100%;margin:6px 0 4px;border:1px solid var(--line);background:#fff;color:var(--coral-tx);border-radius:14px;padding:14px;font-size:14px;font-weight:800;cursor:pointer}
   .feed-more:hover{background:#faf6f3}
   .mini-card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);cursor:pointer}
@@ -1715,14 +1717,16 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       <div id="noticeBar"></div>
       <div id="brFilterBar"></div>
       <div class="br-sec" id="issueSec">
-        <h4><span class="sec-bar"></span>오늘의 추천 놀이 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button><button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button></h4>
+        <h4><span class="sec-bar"></span>오늘의 추천 놀이 <button class="issue-mgr-btn" id="issueMgrBtn" onclick="openIssueMgr()" style="display:none">🛠 이슈 관리</button></h4>
         <div class="issue-note" id="issueNote"></div>
         <div class="issue-chips" id="issueChips"></div>
         <div class="br-mini three" id="brRecommend"></div>
+        <button class="more-row" id="recMore" onclick="expandRow('brRecommend','recMore')" style="display:none">더보기 ▾</button>
       </div>
       <div class="br-sec" id="popularSec">
-        <h4><span class="sec-bar"></span>많이 찾는 놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 놀이 관리</button><button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button></h4>
+        <h4><span class="sec-bar"></span>많이 찾는 놀이 <button class="issue-mgr-btn" id="popMgrBtn" onclick="openPopMgr()" style="display:none">🛠 놀이 관리</button></h4>
         <div class="br-mini three" id="brPopular"></div>
+        <button class="more-row" id="popMore" onclick="expandRow('brPopular','popMore')" style="display:none">더보기 ▾</button>
       </div>
       <!-- 모바일 전용: 환경구성·추천 상품·체험학습 미리보기를 옆으로 넘겨 보는 카드 줄 (웹에서는 오른쪽 줄에 보임) -->
       <div class="br-sec mb-sec empty" id="mbRowSec"><div class="mb-row" id="mbRow"></div></div>
@@ -5634,7 +5638,7 @@ function expandRow(gridId, btnId){
 function setupMoreRow(gridId, btnId){
   const g=$('#'+gridId), b=$('#'+btnId); if(!g||!b)return;
   const real=[...g.children].filter(el=>!el.classList.contains('empty')).length;
-  if(real>3){ g.classList.add('collapsed'); b.style.display='inline-block'; b.innerHTML='더보기 ▾'; }
+  if(real>3){ g.classList.add('collapsed'); b.style.display='block'; b.innerHTML='더보기 ▾'; }
   else { g.classList.remove('collapsed'); b.style.display='none'; }
 }
 function renderBrowse(){
