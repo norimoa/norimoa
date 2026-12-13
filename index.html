@@ -1287,6 +1287,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     white-space:pre-wrap;word-break:break-word}
   .rich:focus{border-color:var(--coral);background:#fff}
   .rich.big-write{min-height:240px}
+  /* 놀이글 본문 기본 글씨 크기 14 (사진 설명 칸은 해당 없음). 예전에 올린 글을 수정할 때는 예전 크기 그대로 */
+  #pBody,#eBody{font-size:14px}
+  #pBody.old-size{font-size:14.5px}
   .rich:empty:before{content:attr(data-ph);color:#b9b4c4;pointer-events:none}
   .rich b,.rich strong{font-weight:800}
   .b-ico{width:15px;height:15px;vertical-align:-2px}
@@ -1458,6 +1461,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .ph-meta .pm-views{display:inline-flex;align-items:center;gap:5px}
   .ph-meta .pm-views svg{width:16px;height:16px}
   .post-detail-body{padding:20px;font-size:16.5px;line-height:1.95;color:#3a352f;white-space:pre-wrap;margin:0 0 14px;border-top-left-radius:0;border-top-right-radius:0}   /* 위 핑크 박스와 붙게 */
+  .post-detail-body.fs14{font-size:14px;line-height:1.9}   /* 본문 기본 크기를 14로 바꾼 뒤에 올린 글 */
   .htag{color:var(--coral-tx);cursor:pointer;font-weight:700}
   .htag:hover{text-decoration:underline}
   .pd-sec{margin-top:24px}
@@ -2357,7 +2361,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
           <button type="button" class="fmt-size-btn fmt-color-btn" onmousedown="event.preventDefault()" onclick="openColorPalette(this)" title="글씨 색상"><span class="fmt-color-dot"></span> <span class="cv">▾</span></button>
           <span class="fmt-div"></span>
           <span class="fmt-label">크기</span>
-          <span class="fmt-size-wrap"><button type="button" class="fmt-size-btn" onmousedown="event.preventDefault()" onclick="openSizePicker(this)" title="글씨 크기">가 <b class="sz-val">17</b> <span class="cv">▾</span></button></span>
+          <span class="fmt-size-wrap"><button type="button" class="fmt-size-btn" onmousedown="event.preventDefault()" onclick="openSizePicker(this)" title="글씨 크기">가 <b class="sz-val">14</b> <span class="cv">▾</span></button></span>
         </div>
         <div id="pBody" class="rich big-write" contenteditable="true" data-ph="이 놀이를 자유롭게 소개해주세요."></div>
       </div>
@@ -2645,7 +2649,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
           <button type="button" class="fmt-size-btn fmt-color-btn" onmousedown="event.preventDefault()" onclick="openColorPalette(this)" title="글씨 색상"><span class="fmt-color-dot"></span> <span class="cv">▾</span></button>
           <span class="fmt-div"></span>
           <span class="fmt-label">크기</span>
-          <span class="fmt-size-wrap"><button type="button" class="fmt-size-btn" onmousedown="event.preventDefault()" onclick="openSizePicker(this)" title="글씨 크기">가 <b class="sz-val">17</b> <span class="cv">▾</span></button></span>
+          <span class="fmt-size-wrap"><button type="button" class="fmt-size-btn" onmousedown="event.preventDefault()" onclick="openSizePicker(this)" title="글씨 크기">가 <b class="sz-val">14</b> <span class="cv">▾</span></button></span>
         </div>
         <div id="eBody" class="rich big-write" contenteditable="true" data-ph="놀이 내용을 적어주세요."></div>
       </div>
@@ -4326,7 +4330,7 @@ function renderPostPage(p){
     </div>
     ${tripTableHTML(p.desc)}
     ${postFlowCardHTML(p)}
-    <div class="card post-detail-body">${linkifyTags(parseTrip(p.desc).body,p.tags)}${hashLine?`<div class="ph-hash ph-hash-in">${linkifyTags(hashLine,p.tags)}</div>`:''}</div>
+    <div class="card post-detail-body${body14(p)?' fs14':''}">${linkifyTags(parseTrip(p.desc).body,p.tags)}${hashLine?`<div class="ph-hash ph-hash-in">${linkifyTags(hashLine,p.tags)}</div>`:''}</div>
     <div class="pd-sec">
       <div class="pf-stack">${photos}</div>
     </div>
@@ -4568,7 +4572,16 @@ function catLabelsToKeys(labels){
   return keys;
 }
 /* 글 작성 모달을 '업로드' 모드 / '수정' 모드로 전환 */
+/* 놀이글 본문 기본 글씨 크기: 이 시각 이후에 올린 글부터 14. 그 전에 올린 글은 예전 크기 그대로 보여 줌(기존 글은 건드리지 않음) */
+const BODY14_FROM=Date.UTC(2026,11,13,23,30);
+function body14(p){ if(!p) return true; const t=p.createdTs||(p.created_at?+new Date(p.created_at):0)||0; return !p.db || t>=BODY14_FROM; }
+/* 글쓰기 창의 본문 칸·크기 숫자를 맞춤: 새 글(과 14 이후 글 수정)은 14, 예전 글 수정은 예전 그대로 */
+function syncBodySize(old){
+  const pb=$('#pBody'); if(!pb) return; pb.classList.toggle('old-size',!!old);
+  const bar=pb.previousElementSibling, v=bar&&bar.querySelector('.sz-val'); if(v) v.textContent=old?'17':'14';
+}
 function setWriteMode(edit){
+  syncBodySize(!!(edit && _editPost && !body14(_editPost)));
   const t=$('#writeTitle');if(t)t.innerHTML=edit?(ICO.edit+' 놀이 수정'):'2단계 · 글 작성하기';
   const bk=$('#writeBack');if(bk)bk.style.display=edit?'none':'';
   const sub=$('#writeSubmit');if(sub)sub.textContent=edit?'✓ 수정 완료':'✓ 업로드';
