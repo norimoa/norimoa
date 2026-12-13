@@ -5717,16 +5717,16 @@ function renderIssues(){
   let matches;
   if(iss.admin){
     const byId={}; allPosts().forEach(p=>{if(p.id)byId[p.id]=p;});
-    matches=(iss.postIds||[]).map(id=>byId[id]).filter(Boolean);
-    // + 이 주제를 만든 뒤 올라온 관련 놀이(자동). 아래에서 조회수 순 6개 안에 들면 보임
+    matches=(iss.postIds||[]).map(id=>byId[id]).filter(Boolean);   // 관리자가 직접 담은 글: 이슈 관리에서 정한 순서 그대로
+    // + 이 주제를 만든 뒤 올라온 관련 놀이(자동): 직접 담은 글 뒤에 조회수 순으로 이어 붙임 (합쳐서 6개까지 보임)
     const row=(window._adminIssues||[]).find(a=>a.id===iss.id);
-    if(row) matches=matches.concat(issueAutoPosts(row));
+    if(row) matches=matches.concat(issueAutoPosts(row).sort(byViewsDesc));
   }else{
-    matches=allPosts().filter(p=>{ if(isTripPost(p)) return false; const bag=(p.tags||[]).concat(p.categories||[]);return (iss.tags||[]).some(x=>bag.includes(x));});
+    matches=allPosts().filter(p=>{ if(isTripPost(p)) return false; const bag=(p.tags||[]).concat(p.categories||[]);return (iss.tags||[]).some(x=>bag.includes(x));}).sort(byViewsDesc);   // 자동 이슈는 최근 7일 조회수 많은 순
   }
   const rec=$('#brRecommend');rec.innerHTML='';
   if(matches.length){
-    matches.slice().sort(byViewsDesc).slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 최근 7일 조회수 많은 순으로 최대 6장(2줄)까지 (카드에 보이는 숫자는 누적 조회수)
+    matches.slice(0,6).forEach(p=>rec.appendChild(miniCardPost(p)));   // 최대 6장(2줄)까지 (카드에 보이는 숫자는 누적 조회수)
   }else if(_postsLoading){
     rec.innerHTML='<div class="placeholder loading-ph" style="grid-column:1/-1"><div class="ld-spin"></div>놀이를 불러오는 중이에요…<br><span class="ld-sub">잠시만 기다려 주세요 🌿</span></div>';
   }else{
@@ -5810,7 +5810,7 @@ async function restoreDefaultIssue(label){
 /* ===== 직접 만든 주제에 '관련 놀이' 자동으로 넣기 =====
    관리자가 주제(예: '겨울')를 만들면, 그 뒤에 새로 올라온 글 가운데 주제 이름의 낱말이
    제목·태그·카테고리에 들어 있는 글이 자동으로 그 주제에 함께 들어간다.
-   (메인에는 직접 담은 글과 합쳐 최근 7일 조회수 많은 순으로 6개까지만 보임)
+   (메인에는 직접 담은 글(정한 순서대로) 뒤에 조회수 순으로 이어 붙여 합쳐서 6개까지만 보임)
    관리자가 자동으로 들어온 글을 빼면 site_config 'issue_auto_off'에 기억해 다시 들어오지 않는다 */
 const ISSUE_STOP=new Set(['놀이','주','달','것','및','활동','특집','주제','모음','제철','시즌','이번','이달','이달의','이번달','오늘','오늘의','요즘','인기','추천','관련','우리','함께','하는','하기','모아보기','best','BEST']);
 function issueKeywords(label){
@@ -5911,7 +5911,7 @@ function renderIssueMgr(){
     if(ids.length){
       const byId={}; allPosts().forEach(p=>{ if(p.id)byId[p.id]=p; });
       const pl=document.createElement('div'); pl.className='imgr-posts';
-      pl.innerHTML=`<div class="imgr-posts-h">직접 담은 놀이 <span>· 메인에는 최근 7일 조회수 많은 순으로 6개까지 보여요</span></div>`;
+      pl.innerHTML=`<div class="imgr-posts-h">직접 담은 놀이 <span>· 여기 순서 그대로 메인에 보여요 (6개까지 · 화살표로 순서 변경)</span></div>`;
       ids.forEach((pid,i)=>{
         const p=byId[pid], r=document.createElement('div'); r.className='imgr-post';
         let th=''; try{ th=p?coverThumb(p):''; }catch(e){}
@@ -5931,7 +5931,7 @@ function renderIssueMgr(){
     if(kws.length){
       const pa=document.createElement('div'); pa.className='imgr-posts';
       const kwTxt=kws.map(k=>`'${esc(k)}'`).join('·');
-      pa.innerHTML=`<div class="imgr-posts-h">자동으로 들어온 놀이 <span>· ${kwTxt} 관련 놀이가 새로 올라오면 자동으로 들어와요 (조회수 순 6개 안에 들면 메인에 보여요)</span></div>`;
+      pa.innerHTML=`<div class="imgr-posts-h">자동으로 들어온 놀이 <span>· ${kwTxt} 관련 놀이가 새로 올라오면 자동으로 들어와요 (직접 담은 놀이 뒤에 조회수 순으로 이어져요 · 합쳐서 6개까지)</span></div>`;
       autos.slice(0,30).forEach(p=>{
         const r=document.createElement('div'); r.className='imgr-post';
         let th=''; try{ th=coverThumb(p); }catch(e){}
