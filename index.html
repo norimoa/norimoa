@@ -4334,7 +4334,7 @@ function renderPostPage(p){
     <div class="pd-sec">
       <div class="pf-stack">${photos}</div>
     </div>
-    ${(p.attachments&&p.attachments.length)?`<div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>첨부파일</h4><div class="attach-list">${p.attachments.map((a,ai)=>`<a class="attach-chip" href="${a.url}" target="_blank" rel="noopener" download="${esc(a.name)}" onclick="recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${ai})"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;flex:0 0 auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><b>${esc(a.name)}</b><span>${fmtSize(a.size)} · ⬇ <b id="dln-${ai}">${(window._dlCounts&&window._dlCounts[a.url])||0}</b>명</span></a>`).join('')}</div></div>`:''}
+    ${(p.attachments&&p.attachments.length)?`<div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>첨부파일</h4><div class="attach-list">${p.attachments.map((a,ai)=>`<a class="attach-chip" href="${a.url}" target="_blank" rel="noopener" download="${esc(a.name)}" onclick="recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${ai})"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;flex:0 0 auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><b>${esc(a.name)}</b><span>${fmtSize(a.size)}${canSeeDl(p)?` · ⬇ <b id="dln-${ai}">${(window._dlCounts&&window._dlCounts[a.url])||0}</b>명`:''}</span></a>`).join('')}</div></div>`:''}
     ${refsHTML(p)}
     <div id="commBacklinks"></div>
     ${productsHTML(p)}
@@ -4499,6 +4499,8 @@ function openSharedPost(){
   if(p){ history.replaceState(null,'',location.pathname); openPost(p); return true; }
   return false;
 }
+/* 자료 파일을 몇 명이 받았는지는 그 파일을 올린 사람(글쓴이)과 관리자에게만 보여 줌 */
+function canSeeDl(p){ return canEdit(p); }
 // 첨부파일 다운로드 기록 (받은 사람 수 집계) — 같은 사람이 여러 번 받아도 1명
 async function recordDownload(url, postId, ai){
   window._dlCounts=window._dlCounts||{};
@@ -7416,7 +7418,7 @@ function renderFiles(){
     el.innerHTML=`<img class="file-thumb" src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">
       <div class="file-main">
         <div class="file-name">${CLIP2}<span>${esc(a.name||'첨부파일')}</span></div>
-        <div class="file-meta">${esc(fileExt(a.name||a.url))}${a.size?' · '+fmtSize(a.size):''} · ⬇ ${dn}명</div>
+        <div class="file-meta">${esc(fileExt(a.name||a.url))}${a.size?' · '+fmtSize(a.size):''}${canSeeDl(p)?` · ⬇ ${dn}명`:''}</div>
         <div class="file-post">${esc((p.title||'놀이').replace(/^#/,''))} · ${esc(au.name||'선생님')}</div>
       </div>
       <a class="file-dl" href="${a.url}" target="_blank" rel="noopener" download="${esc(a.name||'')}" title="내려받기" onclick="event.stopPropagation();recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${it.ai})">${DL}</a>`;
