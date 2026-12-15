@@ -7777,6 +7777,24 @@ function openRefTarget(refId){
   },{passive:false,capture:true});
 })();
 
+/* 로그인·회원가입 / 비밀번호 변경 창: 입력칸에서 엔터 = 아래 큰 버튼 누른 것과 같게 */
+(function(){
+  function onEnter(ovId, btnId, run){
+    const ov=document.getElementById(ovId); if(!ov) return;
+    ov.addEventListener('keydown', e=>{
+      if(e.key!=='Enter' || e.isComposing || e.keyCode===229 || e.shiftKey||e.ctrlKey||e.altKey||e.metaKey) return;   // 한글 조합 중 엔터는 제외
+      const t=e.target; if(!t || t.tagName!=='INPUT') return;
+      e.preventDefault();
+      if(e.repeat) return;                                   // 엔터를 꾹 눌러도 한 번만
+      const btn=document.getElementById(btnId); if(btn && btn.disabled) return;   // 이미 처리 중
+      if(t.id==='authEmail' && !$('#authPw').value){ $('#authPw').focus(); return; }   // 비밀번호가 비었으면 그 칸으로
+      run();
+    });
+  }
+  onEnter('authOverlay','authSubmitBtn',()=>doAuth());
+  onEnter('pwOverlay','pwSubmitBtn',()=>submitPwChange());
+})();
+
 /* ---------------- nav ---------------- */
 /* 모바일 상단바(카테고리·로고·검색·알림)를 지금 보는 메인 탭 위로 옮겨 항상 고정 표시 */
 function relocateTopbar(v){
