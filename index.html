@@ -269,7 +269,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .drop{border:2px dashed #ddccc4;background:#fcf4f1;border-radius:14px;padding:34px 18px;
     text-align:center;color:#a98;cursor:pointer;transition:.15s}
   .drop:hover{background:#fbeae4;border-color:var(--coral)}
-  .drop .big{font-size:34px;margin-bottom:8px}
+  .drop .big{font-size:34px;margin-bottom:8px;color:var(--ink);line-height:1}
+  .drop .big svg{display:block;margin:0 auto}
   .field{margin-top:18px}
   .field label{display:block;font-weight:700;font-size:13.5px;margin-bottom:7px}
   .field input,.field textarea{width:100%;border:1px solid #e4e4ea;border-radius:11px;
@@ -2292,9 +2293,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     <div class="up-body">
       <!-- 사진 + AI 얼굴 인식 -->
       <div class="drop" id="drop" onclick="document.getElementById('file').click()">
-        <div class="big">📷</div>
+        <div class="big"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
         <div><b>사진 선택 · 드래그 · 붙여넣기(Ctrl+V)</b></div>
-        <div style="font-size:12px;margin-top:4px">여러 장 한 번에 선택 가능 · 복사한 사진을 붙여넣어도 돼요 · AI가 유아 얼굴을 자동 모자이크해요</div>
+        <div style="font-size:12px;margin-top:4px">유아 얼굴은 자동 모자이크돼요</div>
       </div>
       <input type="file" id="file" accept="image/*" multiple hidden>
       <div id="photoTop" style="display:none">
@@ -2513,7 +2514,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 <!-- ============ 임시저장 이어쓰기 모달 ============ -->
 <div class="overlay" id="draftOverlay" onclick="if(event.target===this)close_('draftOverlay')">
   <div class="modal" style="max-width:520px">
-    <div class="modal-head"><b>📝 이어서 작성할까요?</b><button class="x" onclick="close_('draftOverlay')">×</button></div>
+    <div class="modal-head"><b><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px;margin-right:7px"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>이어서 작성할까요?</b><button class="x" onclick="close_('draftOverlay')">×</button></div>
     <div class="up-body">
       <p style="margin:0 0 12px;color:var(--sub);font-size:13.5px">임시저장한 글이 있어요. 이어서 마저 쓰거나, 새 글을 시작할 수 있어요.</p>
       <div id="draftList"></div>
@@ -10196,7 +10197,7 @@ function renderDraftList(drafts){
       <div class="dbody">
         <div class="dtitle">${esc(d.title||'제목 없음')}</div>
         <div class="dprev">${esc(d.preview||'')}</div>
-        <div class="dtime">🕒 ${whenDraft(d.ts)} · 사진 ${pcount}장</div>
+        <div class="dtime"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px;margin-right:3px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${whenDraft(d.ts)} · 사진 ${pcount}장</div>
       </div>
       <div class="dact">
         <button class="dgo">이어쓰기</button>
