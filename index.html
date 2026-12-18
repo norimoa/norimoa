@@ -3389,6 +3389,7 @@ async function saveProfile(){
       toast(dup?'이미 사용 중인 닉네임이에요. 다른 이름으로 해주세요.':'저장 오류: '+(error.message||error));
       return; // 저장 실패 → 닉네임 그대로 두기 (새로고침해도 안 바뀌게)
     }
+    try{ localStorage.setItem('nm_nick_manual_'+authUser.id,'1'); }catch(e){}   // 본인이 직접 정한 이름 → 자동 되돌림 대상에서 제외
     // 가입 시 메타데이터도 같은 닉네임으로 맞춰, 다시 로그인해도 옛 이름으로 되돌아가지 않게
     try{ await SB.auth.updateUser({data:{nickname:newNick}}); }catch(e){}
   }
@@ -3650,11 +3651,26 @@ async function nickTaken(v){
   try{ const {data}=await SB.from('profiles').select('nickname').ilike('nickname',v); return !!(data&&data.length); }catch(e){}
   return false;
 }
-async function uniqueNick(base){
-  base=String(base||'선생님').trim().replace(/\s+/g,' ').slice(0,18)||'선생님';
+/* '다른 사람'이 이 닉네임을 쓰고 있는지 (내 프로필은 겹침으로 세지 않음)
+   — 예전엔 방금 저장된 '내 이름'까지 겹친 것으로 봐서, 가입 때 정한 이름 뒤에 숫자가 붙는 일이 있었음 */
+async function nickTakenByOther(v, selfId){
+  if(!selfId) return nickTaken(v);
+  try{
+    const r=await SB.from('profiles').select('id').ilike('nickname',String(v).replace(/[\\%_]/g,'\\$&')).neq('id',selfId).limit(1);
+    if(!r.error && Array.isArray(r.data)) return r.data.length>0;
+  }catch(e){}
+  if(!(await nickTaken(v))) return false;
+  // 직접 확인이 안 되는 경우: 겹친다고 나온 게 내 프로필 때문인지 한 번 더 확인
+  try{ const m=await SB.from('profiles').select('nickname').eq('id',selfId).maybeSingle();
+    if(m.data && String(m.data.nickname||'').trim().toLowerCase()===String(v).trim().toLowerCase()) return false; }catch(e){}
+  return true;
+}
+function nickBase(base){ return String(base||'선생님').trim().replace(/\s+/g,' ').slice(0,18)||'선생님'; }
+async function uniqueNick(base, selfId){
+  base=nickBase(base);
   let cand=base;
   for(let i=0;i<10;i++){
-    try{ if(!(await nickTaken(cand))) return cand; }catch(e){ return cand; }
+    try{ if(!(await nickTakenByOther(cand, selfId))) return cand; }catch(e){ return cand; }
     cand=base+(Math.floor(Math.random()*900)+10);   // 예: 선생님23
   }
   return base+String(Date.now()).slice(-4);
@@ -3682,11 +3698,24 @@ async function refreshSession(){
       const meta=authUser.user_metadata||{};
       // 구글 로그인은 닉네임이 없으니 구글 이름/이메일에서 만들어 겹치지 않게 번호를 붙임
       const base=metaNick||meta.full_name||meta.name||((authUser.email||'').split('@')[0])||'선생님';
-      const nick=await uniqueNick(base);
+      const nick=await uniqueNick(base, authUser.id);   // 내 프로필이 그 사이 만들어졌어도 '겹침'으로 세지 않음
       const photo=meta.avatar_url||meta.picture||'';
-      try{await SB.from('profiles').upsert({id:authUser.id,nickname:nick,role:'유아교사',icon:'',avatar_url:photo});}catch(e){}
-      prof={nickname:nick,role:'유아교사',icon:'',avatar_url:photo};
+      const role=meta.role||'유아교사';                   // 가입 때 고른 역할 유지
+      // 이미 있으면 덮어쓰지 않음(가입 직후 이 동기화가 동시에 두 번 돌아도 먼저 저장된 프로필을 지킴)
+      try{await SB.from('profiles').upsert({id:authUser.id,nickname:nick,role:role,icon:'',avatar_url:photo},{onConflict:'id',ignoreDuplicates:true});}catch(e){}
+      prof={nickname:nick,role:role,icon:'',avatar_url:photo};
+      try{const r3=await SB.from('profiles').select('*').eq('id',authUser.id).maybeSingle(); if(r3.data) prof=r3.data;}catch(e){}   // 실제 저장된 값으로
     }
+    // 예전 오류로 가입 때 정한 닉네임 뒤에 숫자가 붙어 저장된 분 → 원래 이름으로 되돌림
+    // (그 이름을 다른 분이 쓰고 있지 않고, 본인이 프로필 편집에서 직접 바꾼 적이 없을 때만)
+    try{
+      const want=String(metaNick||'').trim(), cur=String(prof.nickname||''), b18=nickBase(want);
+      let manual=false; try{ manual=localStorage.getItem('nm_nick_manual_'+authUser.id)==='1'; }catch(e){}
+      if(want && !manual && cur!==want && cur.startsWith(b18) && /^\d{2,4}$/.test(cur.slice(b18.length)) && !(await nickTakenByOther(want, authUser.id))){
+        const u=await SB.from('profiles').update({nickname:want}).eq('id',authUser.id);
+        if(!u.error) prof.nickname=want;
+      }
+    }catch(e){}
     profile.nick=prof.nickname||metaNick||profile.nick;
     profile.role=prof.role||profile.role;
     profile.roleShort=(prof.role||'').replace(' 교사','')||profile.roleShort;
