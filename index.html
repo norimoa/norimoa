@@ -583,6 +583,17 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .fa-btn.p{background:var(--coral);color:#fff;border-color:var(--coral)}
   .fa-btn.del{color:#c33}
   .fa-hint{align-self:center;color:var(--sub);font-size:12px}
+  /* 마이페이지 '폴더 정리 방법' 안내 (한 번만) */
+  .folder-tip{display:flex;gap:11px;align-items:flex-start;background:#fdf1ee;border:1px solid #f1d6cf;border-radius:16px;padding:14px 14px 12px;margin:2px 0 14px;max-width:560px}
+  .folder-tip>svg{flex:0 0 auto;width:22px;height:22px;color:var(--coral-tx);margin-top:1px}
+  .folder-tip .ftp-body{flex:1;min-width:0}
+  .folder-tip b{display:block;font-size:14.5px;color:var(--ink)}
+  .folder-tip p{font-size:13px;color:#6f6a66;margin-top:3px;line-height:1.5}
+  .folder-tip .ftp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .folder-tip .fa-btn{font-size:13px}
+  @keyframes faNudge{0%,100%{box-shadow:0 0 0 0 rgba(134,115,107,0)}50%{box-shadow:0 0 0 6px rgba(134,115,107,.3)}}
+  .fa-btn.nudge{animation:faNudge 1.2s ease-in-out 3}
+  @media(prefers-reduced-motion:reduce){.fa-btn.nudge{animation:none;box-shadow:0 0 0 3px rgba(134,115,107,.3)}}
   .fsub{font-weight:400;color:var(--sub);font-size:13px}
   .tpost{cursor:pointer}
   .tpost[draggable=true]{cursor:grab}
@@ -1934,6 +1945,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
       </div>
       <div class="my-sec">
         <h4><svg class="sec-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg> 내가 올린 놀이 <span class="drag-hint">폴더를 드래그하면 순서를 바꿀 수 있어요</span></h4>
+        <div id="folderTip"></div>
         <div class="folder-row" id="myPlaysRow"></div>
       </div>
       <div class="my-sec">
@@ -3213,10 +3225,45 @@ function renderMyPage(){
   if(isGuest()){
     $('#myPlaysRow').innerHTML='<div class="empty" style="grid-column:1/-1">로그인하면 내가 올린 놀이가 여기에 모여요.</div>';
     $('#savedPlaysRow').innerHTML='<div class="empty" style="grid-column:1/-1">로그인하면 저장한 놀이를 볼 수 있어요.</div>';
+    renderFolderTip();
     return;
   }
   renderFolderRow('upload', true);
   renderFolderRow('saved', true);
+  renderFolderTip();
+}
+/* 마이페이지 '폴더 정리 방법' 안내 — 놀이가 3개 이상이고 자동 분류 폴더가 있을 때 한 번만. 닫으면 다시 안 뜸(기기 + 계정에 기억) */
+let _folderTipDone=false;
+function folderTipKey(){ return 'nm_folder_tip_'+((authUser&&authUser.id)||'demo'); }
+function folderTipSeen(){ if(_folderTipDone) return true; try{ return localStorage.getItem(folderTipKey())==='1'; }catch(e){ return false; } }
+function firstAutoFolder(){   // 아직 '자동 분류'로 남아 있는 첫 폴더 (올린 놀이 → 저장한 놀이 순)
+  for(const ctx of ['upload','saved']){
+    const as=assignedCtx(ctx), rest=COL[ctx].posts().filter(p=>!as.has(p));
+    if(rest.length){ const theme=themeFolderOf(rest[0]); return {ctx, theme, arr:rest.filter(p=>themeFolderOf(p)===theme)}; }
+  }
+  return null;
+}
+function renderFolderTip(){
+  const box=$('#folderTip'); if(!box) return;
+  let show=false;
+  try{ show=!isGuest() && !folderTipSeen() && (!SB || !!window._userDataReady)
+        && (myUploadedPosts().length+savedPosts.length)>=3 && !!firstAutoFolder(); }catch(e){ show=false; }
+  box.innerHTML = show ? `<div class="folder-tip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+      <div class="ftp-body"><b>폴더 정리 방법</b><p>폴더를 눌러 이름을 바꾸고, 놀이를 넣고 뺄 수 있어요.</p>
+        <div class="ftp-btns"><button type="button" class="fa-btn p" onclick="closeFolderTip(true)">해보기</button><button type="button" class="fa-btn" onclick="closeFolderTip(false)">다시 보지 않기</button></div></div>
+    </div>` : '';
+}
+function closeFolderTip(tryIt){
+  const f=tryIt?firstAutoFolder():null;
+  _folderTipDone=true; try{ localStorage.setItem(folderTipKey(),'1'); }catch(e){}
+  renderFolderTip();
+  if(SB && authUser && window._userDataReady) saveUserData();   // 다른 기기에서도 다시 안 뜨게 (내 정보를 다 불러온 뒤에만 저장)
+  if(f){   // 해보기: 자동 분류 폴더를 열고 '폴더 편집' 버튼을 잠깐 강조
+    openAiFolder(f.ctx, f.theme, f.arr);
+    const b=document.querySelector('#folderActions .fa-btn.p');
+    if(b){ b.classList.add('nudge'); setTimeout(()=>b.classList.remove('nudge'), 4200); }
+  }
 }
 function syncStats(){
   if(!SB)return; // 데모는 하드코딩 숫자 유지
@@ -3567,7 +3614,7 @@ async function doAuth(){
     }
   }finally{ if(btn){btn.disabled=false; btn.textContent='계속하기';} }
 }
-async function logout(){if(SB){ try{ await pushOnLogout(); }catch(e){} await SB.auth.signOut(); }authUser=null;myFollowing=new Set();
+async function logout(){if(SB){ try{ await pushOnLogout(); }catch(e){} await SB.auth.signOut(); }authUser=null;myFollowing=new Set();window._userDataReady=false;_folderTipDone=false;
   profile={nick:'게스트',role:'',roleShort:'',icon:'',photo:'',guest:true};
   applyAuthUI();if($('#v-my').classList.contains('on'))renderMyPage();toast('로그아웃되었어요');}
 async function googleAuth(){
@@ -3740,7 +3787,8 @@ async function saveUserData(){
     saved: savedPosts.map(p=>p.id).filter(Boolean),
     upFolders: customUpload.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null})),
     savFolders: customSaved.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null})),
-    notifSeen: _notifSeenTs||notifSeen()
+    notifSeen: _notifSeenTs||notifSeen(),
+    folderTip: folderTipSeen()?1:0
   };
   try{ await SB.from('user_data').upsert({user_id:authUser.id, data}); }
   catch(e){ console.warn('마이페이지 저장 오류:', e.message||e); }
@@ -3753,8 +3801,9 @@ async function loadPublicFolders(userId){
 }
 async function loadUserData(){
   if(!(SB && authUser))return;
-  let data=null;
-  try{ const r=await SB.from('user_data').select('data').eq('user_id',authUser.id).maybeSingle(); data=r&&r.data&&r.data.data; }catch(e){}
+  let data=null, okLoad=false;
+  try{ const r=await SB.from('user_data').select('data').eq('user_id',authUser.id).maybeSingle(); data=r&&r.data&&r.data.data; okLoad=!!r&&!r.error; }catch(e){}
+  if(okLoad){ _folderTipDone=!!(data&&data.folderTip); window._userDataReady=true; try{ renderFolderTip(); }catch(e){} }
   // 서버에 저장된 '알림 확인 시각'을 불러와, 다른 기기에서 읽었으면 여기서도 읽음 처리
   try{ const sv=+(data&&data.notifSeen)||0; if(sv>_notifSeenTs)_notifSeenTs=sv;
     notifications.forEach(n=>{ if((n.ts||0)<=notifSeen())n.read=true; }); renderBell(); }catch(e){}
@@ -5144,7 +5193,7 @@ function folderDrop(ctx,targetId,container){
   const it=arr.splice(from,1)[0]; arr.splice(to,0,it);
   renderFolderRow(ctx,true,container); saveUserData();
 }
-function renderMyFolders(){renderFolderRow('upload',true);renderFolderRow('saved',true);}
+function renderMyFolders(){renderFolderRow('upload',true);renderFolderRow('saved',true);renderFolderTip();}
 function tpostEl(p, removeFn){
   const el=document.createElement('div');el.className='tpost';
   el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
