@@ -1005,6 +1005,13 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .espot-mall-auto b,.sf-mall-auto b{color:var(--coral-tx)}
   .sf-mall-auto{font-size:11.5px;color:var(--sub);margin:-2px 2px 0}
   .sf-mall-auto:empty,.espot-mall-auto:empty{display:none}
+  /* 같은 링크에 전에 쓰인 물품 이름 (누르면 이름칸에 들어감) */
+  .name-sug{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .name-sug:empty{display:none}
+  .espot-sug{grid-column:2 / -1;margin:-1px 0 5px 2px}
+  .name-sug .sug-lb{flex:1 0 100%;font-size:11px;color:var(--sub)}
+  .name-sug .sug-chip{border:1px solid #e7dcd6;background:#fff;color:var(--ink);border-radius:12px;padding:4px 10px;font-size:11.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name-sug .sug-chip.on{background:var(--pink-bg);border-color:#e9c4bb;color:var(--coral-tx)}
   .espot input{border:1px solid #e7dcd6;border-radius:8px;padding:8px;font-size:12px;background:#fafafb;font-family:inherit;min-width:0}
   .spot-form select{border:1px solid #e7dcd6;border-radius:8px;padding:9px;font-size:12.5px;font-family:inherit;background:#fafafb}
   /* 환경구성 체크 (사진 우측하단) */
@@ -4140,6 +4147,7 @@ async function recordView(p){
 
 /* ================= 놀이 상세 페이지 ================= */
 function imagesOf(p){return (p.images&&p.images.length)?p.images:[{img:p.img,desc:p.desc,spots:p.spots||[]}];}
+function spotNamesOf(p){ try{ return imagesOf(p).map(im=>((im&&im.spots)||[]).map(sp=>(sp&&sp.name)||'').join(' ')).join(' '); }catch(e){ return ''; } }   // 글에 표시한 구매 물품 이름들
 function allPosts(){return (window._dbPosts||[]).concat(posts);}
 function authorKey(p){return (p&&p.user_id) || (p&&p.tid) || (p&&p.author&&p.author.name) || '';}
 function sameAuthor(a,b){return authorKey(a)&&authorKey(a)===authorKey(b);}
@@ -4747,6 +4755,7 @@ function renderEditImages(){
         <input placeholder="https:// 링크" value="${esc(s.url||'')}" data-k="url" data-i="${idx}" data-s="${si}">
         <button class="espot-del" data-i="${idx}" data-s="${si}">✕</button>
         <div class="espot-mall-auto">${mallHintHTML(s.url,s.mall)}</div>
+        <div class="espot-sug name-sug"></div>
       </div>`).join('');
     const markersHtml=im.spots.map((s,si)=>`<span class="ei-marker" data-i="${idx}" data-s="${si}" style="left:${s.x==null?50:s.x}%;top:${s.y==null?50:s.y}%">${si+1}</span>`).join('');
     const card=document.createElement('div');card.className='photo-card edit-img mob-simple';card.dataset.i=idx;
@@ -4801,8 +4810,11 @@ function renderEditImages(){
     if(e.target.dataset.k==='url'){   // 링크가 바뀌면 구매처도 링크 기준으로 다시 (원래 링크로 되돌리면 예전 이름 유지)
       if(sp._url0===undefined){ sp._url0=sp.url||''; sp._mall0=sp.mall||''; }
       sp.url=e.target.value; sp.mall=mallForSave(sp.url, sp._url0, sp._mall0);
-      const h=e.target.closest('.espot').querySelector('.espot-mall-auto'); if(h) h.innerHTML=mallHintHTML(sp.url,sp.mall);
-    } else sp[e.target.dataset.k]=e.target.value;}));
+      const row=e.target.closest('.espot'), h=row.querySelector('.espot-mall-auto'); if(h) h.innerHTML=mallHintHTML(sp.url,sp.mall);
+      const nameEl=row.querySelector('input[data-k="name"]');   // 같은 링크에 전에 쓰인 물품 이름 추천
+      if(nameEl) applySpotNameSuggest(sp.url, nameEl, row.querySelector('.espot-sug'), sp, v=>{ sp.name=v; });
+    } else { sp[e.target.dataset.k]=e.target.value; e.target.dataset.auto='';
+      const sg=e.target.closest('.espot').querySelector('.espot-sug'); if(sg) sg.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===e.target.value.trim())); }}));
   box.querySelectorAll('.espot-del').forEach(b=>b.onclick=()=>{_editImages[+b.dataset.i].spots.splice(+b.dataset.s,1);renderEditImages();});
   renderWritePhotoStrip();   // 위쪽 사진 줄도 함께 갱신
   if(scroller) scroller.scrollTop=keepTop;
@@ -6702,7 +6714,7 @@ function renderBrowseFeed(keep){
   if(_tcat && _tripSub) list=list.filter(p=>tripSubMatch(p,_tcat,_tripSub));
   if(q){const forms=synForms(q); // '놀이' 접미사 무시 + 동의어(재활용=업사이클링)
     list=list.filter(p=>{const a=authorOf(p);
-      const hay=dePlay(p.title+' '+p.desc+' '+(p.tags||[]).join(' ')+' '+(p.categories||[]).join(' ')+' '+(p.age&&p.age!=='선택 안함'?p.age:'')+' '+((a&&a.name)||''));
+      const hay=dePlay(p.title+' '+p.desc+' '+(p.tags||[]).join(' ')+' '+(p.categories||[]).join(' ')+' '+(p.age&&p.age!=='선택 안함'?p.age:'')+' '+((a&&a.name)||'')+' '+spotNamesOf(p));   // 구매링크에 적은 물품 이름도 검색됨
       return forms.some(f=>f&&hay.includes(f));});}
   // 카테고리 선택·해시태그 검색 시엔 인기순(좋아요·저장·조회 많은 순)으로 정렬
   if(browseFilter||browseExtra.length||q){ list=list.slice().sort((a,b)=>popScore(b)-popScore(a)); }
@@ -9251,18 +9263,77 @@ function spotMall(sp){ return knownMall(sp&&sp.url) || String((sp&&sp.mall)||'')
 /* 저장할 구매처: 링크가 바뀌었으면 새 링크 기준으로, 안 바뀌었으면 예전 이름 유지 */
 function mallForSave(url, prevUrl, prevMall){ return knownMall(url) || (String(url||'').trim()===String(prevUrl||'').trim() ? String(prevMall||'').trim() : ''); }
 function mallHintHTML(url, mall){ const m=spotMall({url,mall}); return m?`구매처: <b>${esc(m)}</b>`:''; }
+/* ===== 같은 구매링크에 전에 쓰인 물품 이름 추천 =====
+   링크를 넣으면, 같은 링크를 올렸던 글에서 쓴 물품 이름을 찾아 자동으로 채우고 고를 수 있게 보여준다. */
+const LINK_TRACK=/^(utm_.*|fbclid|gclid|gbraid|wbraid|gad_source|msclkid|igshid|n_.*|napm|nacn|nt_.*|spm|ref|referer|traceid|trackingid|clickeventid|mcid|lptag|subid|_branch_.*)$/i;
+function linkKey(url){   // 같은 물품 링크인지 견줄 때 쓰는 값 (http/https·www·광고용 꼬리표 차이는 무시)
+  let u=String(url||'').trim(); if(!u) return '';
+  if(!/^https?:\/\//i.test(u)) u='https://'+u;
+  try{
+    const x=new URL(u), host=x.hostname.toLowerCase().replace(/^(www|m|mobile|mw)\./,'');
+    if(!host.includes('.')) return '';
+    const path=x.pathname.replace(/\/+$/,'');
+    // 주소 경로에 상품 번호가 들어 있는 링크(…/products/123 등)는 뒤에 붙는 값이 전부 꼬리표
+    const idInPath=/\/(products?|goods|items?|productions)\/\d{3,}(\/|$)/i.test(path+'/');
+    const qs=idInPath?'':[...x.searchParams.entries()].filter(([k])=>!LINK_TRACK.test(k)).map(([k,v])=>k.toLowerCase()+'='+v).sort().join('&');
+    if(!path && !qs) return '';   // 쇼핑몰 첫 화면 주소만으로는 같은 물품이라 볼 수 없음
+    return host+path+(qs?'?'+qs:'');
+  }catch(e){ return ''; }
+}
+let _linkIdx={src:null, n:-1, map:new Map()};
+function linkNameIndex(){   // 볼 수 있는 글들의 '링크 → 물품 이름들' (글 목록이 바뀔 때만 다시 만듦)
+  const src=window._dbPosts||null, all=allPosts();
+  if(_linkIdx.src===src && _linkIdx.n===all.length) return _linkIdx.map;
+  const map=new Map();
+  all.filter(canSeePost).forEach(p=>imagesOf(p).forEach(im=>((im&&im.spots)||[]).forEach(sp=>{
+    const nm=String((sp&&sp.name)||'').trim(); if(!nm) return;
+    const k=linkKey(sp.url); if(!k) return;
+    let m=map.get(k); if(!m){ m=new Map(); map.set(k,m); }
+    const o=m.get(nm)||{n:0,ts:0}; o.n++; o.ts=Math.max(o.ts,p.createdTs||0); m.set(nm,o);
+  })));
+  _linkIdx={src, n:all.length, map};
+  return map;
+}
+function spotNameSuggestions(url, skipSpot){   // 많이 쓰인 이름 먼저, 같으면 최근 것 먼저 (4개까지)
+  const key=linkKey(url); if(!key) return [];
+  const cnt=new Map(); let m=null;
+  try{ m=linkNameIndex().get(key); }catch(e){}
+  if(m) m.forEach((o,nm)=>cnt.set(nm,{n:o.n,ts:o.ts}));
+  const addMine=sp=>{ if(!sp||sp===skipSpot) return; const nm=String(sp.name||'').trim(); if(!nm||linkKey(sp.url)!==key) return;
+    const o=cnt.get(nm)||{n:0,ts:0}; o.n++; o.ts=Date.now(); cnt.set(nm,o); };
+  try{ (photos||[]).forEach(ph=>(ph.spots||[]).forEach(addMine)); }catch(e){}          // 지금 쓰는 글의 다른 사진
+  try{ (_editImages||[]).forEach(im=>(im.spots||[]).forEach(addMine)); }catch(e){}
+  return [...cnt.entries()].sort((a,b)=>b[1].n-a[1].n||b[1].ts-a[1].ts).map(e=>e[0]).slice(0,4);
+}
+/* 링크 입력칸이 바뀔 때: 이름칸이 비었거나 자동으로 채운 상태면 채우고, 고를 수 있는 이름 버튼을 box에 그린다 */
+function applySpotNameSuggest(urlVal, nameEl, box, skipSpot, onPick){
+  const sug=spotNameSuggestions(urlVal, skipSpot);
+  const auto=nameEl.dataset.auto==='1';
+  if(sug.length){
+    if(!nameEl.value.trim() || auto){ if(nameEl.value!==sug[0]){ nameEl.value=sug[0]; if(onPick) onPick(sug[0]); } nameEl.dataset.auto='1'; }
+  }else if(auto){ nameEl.value=''; nameEl.dataset.auto=''; if(onPick) onPick(''); }   // 링크가 바뀌어 맞는 이름이 없어지면 자동으로 넣었던 이름은 지움
+  if(!box) return sug;
+  box.innerHTML = sug.length ? `<span class="sug-lb">이 링크에 전에 쓰인 이름</span>`+sug.map(nm=>`<button type="button" class="sug-chip${nm===nameEl.value.trim()?' on':''}" data-nm="${esc(nm)}">${esc(nm)}</button>`).join('') : '';
+  box.querySelectorAll('.sug-chip').forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation();
+    nameEl.value=b.dataset.nm; nameEl.dataset.auto='1'; if(onPick) onPick(b.dataset.nm);
+    box.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c===b)); });
+  return sug;
+}
 function openSpotFormP(ph,i){closeSpotForm();const s=ph.spots[i];
   const f=document.createElement('div');f.className='spot-form';f.id='spotForm';
   f.style.left=Math.min(55,s.x)+'%';f.style.top=s.y+'%';
   f.innerHTML=`<input class="sf-name" placeholder="물품 이름">
     <input class="sf-url" placeholder="https:// 구매링크 붙여넣기">
     <div class="sf-mall-auto"></div>
+    <div class="sf-sug name-sug"></div>
     <div class="sf-btns"><button class="sf-del">삭제</button><button class="sf-save">저장</button></div>`;
   const nameEl=f.querySelector('.sf-name'), urlEl=f.querySelector('.sf-url'), mallEl=f.querySelector('.sf-mall-auto');
   const prevUrl=s.url||'', prevMall=s.mall||'';
   nameEl.value=s.name||''; urlEl.value=prevUrl;
-  const showMall=()=>{ const u=urlEl.value.trim(); mallEl.innerHTML=mallHintHTML(u, mallForSave(u,prevUrl,prevMall)); };
+  const sugEl=f.querySelector('.sf-sug');
+  const showMall=()=>{ const u=urlEl.value.trim(); mallEl.innerHTML=mallHintHTML(u, mallForSave(u,prevUrl,prevMall)); applySpotNameSuggest(u, nameEl, sugEl, s); };
   urlEl.oninput=showMall; showMall();
+  nameEl.oninput=()=>{ nameEl.dataset.auto=''; sugEl.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===nameEl.value.trim())); };
   f.addEventListener('pointerdown',e=>e.stopPropagation());
   f.querySelector('.sf-save').onclick=()=>{
     s.name=nameEl.value.trim();
