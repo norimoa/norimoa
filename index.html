@@ -710,6 +710,23 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .pe-up{position:absolute;right:0;bottom:0;width:30px;height:30px;border-radius:50%;background:var(--coral);color:#fff;border:2px solid #fff;font-size:13px}
   .pe-up-label{color:var(--coral-tx);font-weight:700;font-size:14px;margin-top:10px}
   .pe-sub{color:var(--sub);font-size:12.5px;margin:3px 0 14px}
+  .pe-photo-btns{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .pe-photo-btns[hidden],.pe-note[hidden]{display:none}
+  .pe-photo-btns button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:20px;border:1px solid #e7dcd6;background:#fff;color:var(--ink);font-size:13px;font-weight:700}
+  .pe-photo-btns button svg{flex:0 0 auto}
+  .pe-note{margin:12px auto 0;max-width:340px;padding:10px 12px;border-radius:12px;background:#fdf3ef;color:var(--ink);font-size:12.5px;line-height:1.55;text-align:left}
+  /* 프로필 사진 찍기 창 */
+  .cam-ov{z-index:95;background:#141414;padding:16px}
+  .cam-box{width:100%;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .cam-view{position:relative;width:min(92vw,58vh,460px);aspect-ratio:1/1;border-radius:18px;overflow:hidden;background:#000}
+  .cam-view video{width:100%;height:100%;object-fit:cover;display:block}
+  .cam-view video.mir{transform:scaleX(-1)}
+  .cam-ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 0 999px rgba(0,0,0,.42);pointer-events:none}
+  .cam-msg{color:#fff;font-size:13.5px;opacity:.86;text-align:center;min-height:20px}
+  .cam-bar{display:flex;align-items:center;justify-content:center;gap:36px}
+  .cam-side{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
+  .cam-shot{width:70px;height:70px;border-radius:50%;border:5px solid rgba(255,255,255,.4);background:#fff;background-clip:padding-box}
+  .cam-shot:disabled{opacity:.4}
   .pe-icons{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:360px;margin:0 auto}
   .pe-icons button{width:48px;height:48px;border-radius:50%;background:#f6ddd8;border:2px solid transparent;font-size:24px;display:grid;place-items:center}
   .pe-icons button.on{border-color:var(--coral)}
@@ -2047,6 +2064,18 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   </div>
 </div>
 
+<!-- ============ 프로필 사진 찍기 (카메라 앱으로 나가지 않고 이 화면 안에서 찍음) ============ -->
+<div class="overlay cam-ov" id="camOverlay">
+  <div class="cam-box">
+    <div class="cam-view"><video id="camVideo" autoplay playsinline muted></video><div class="cam-ring"></div></div>
+    <div class="cam-msg" id="camMsg">동그라미 안에 맞춰 찍어 주세요</div>
+    <div class="cam-bar">
+      <button type="button" class="cam-side" onclick="closePeCamera()" aria-label="닫기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button type="button" class="cam-shot" id="camShot" onclick="shootPeCamera()" aria-label="사진 찍기"></button>
+      <button type="button" class="cam-side" onclick="flipPeCamera()" aria-label="앞뒤 카메라 바꾸기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg></button>
+    </div>
+  </div>
+</div>
 <!-- ============ 프로필 편집 모달 ============ -->
 <div class="overlay" id="profileOverlay" onclick="if(event.target===this)close_('profileOverlay')">
   <div class="modal">
@@ -2058,10 +2087,15 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     <div class="pe-body">
       <div class="pe-av-wrap">
         <div class="pe-av" id="peAv">🧑</div>
-        <button class="pe-up" onclick="document.getElementById('peFile').click()">⬆</button>
+        <button class="pe-up" onclick="pePickAlbum()">⬆</button>
         <input type="file" id="peFile" accept="image/*" hidden>
       </div>
-      <div class="pe-up-label" onclick="document.getElementById('peFile').click()" style="cursor:pointer">사진 업로드</div>
+      <div class="pe-up-label" id="peUpLabel" onclick="pePickAlbum()" style="cursor:pointer">사진 업로드</div>
+      <div class="pe-photo-btns" id="pePhotoBtns" hidden>
+        <button type="button" onclick="openPeCamera()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>사진 찍기</button>
+        <button type="button" onclick="pePickAlbum()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L5 21"/></svg>앨범에서 선택</button>
+      </div>
+      <div class="pe-note" id="peNote" hidden></div>
       <div class="pe-sub">또는 아이콘 선택</div>
       <div class="pe-icons" id="peIcons"></div>
       <div class="pe-field"><label>닉네임</label><input id="peNick" value="" placeholder="닉네임"></div>
@@ -3288,6 +3322,7 @@ let peSel={icon:profile.icon,role:profile.role,photo:profile.photo};
 function openProfileEdit(){
   peSel={icon:profile.icon,role:profile.role,photo:profile.photo};
   $('#peNick').value=profile.nick;
+  { const can=peCanCamera(), pb=$('#pePhotoBtns'), ul=$('#peUpLabel'); if(pb)pb.hidden=!can; if(ul)ul.style.display=can?'none':''; peNote(''); }   // 안드로이드: '사진 찍기 / 앨범에서 선택'
   renderPeAvatar();renderPeIcons();renderRoleGrid();
   { const pf=$('#pePwField'); if(pf)pf.style.display=hasPasswordLogin()?'':'none'; }   // 비밀번호 변경: 이메일로 가입한 계정에만
   { const lf2=$('#peLeaveField'); if(lf2)lf2.style.display=(SB&&authUser)?'':'none'; }   // 회원 탈퇴: 로그인한 모든 계정
@@ -3306,6 +3341,88 @@ function openProfileEdit(){
     }
   }
   open_('profileOverlay');
+}
+/* ---------- 프로필 사진: 가볍게 줄여 쓰기 · 앱 안에서 바로 찍기 · 화면이 다시 열렸을 때 이어가기 ----------
+   안드로이드에서 카메라 앱을 열면, 그동안 휴대폰이 이 화면을 메모리에서 내렸다가 돌아올 때 처음부터 다시 여는 일이 있음
+   (찍은 사진은 사라지고 첫 화면으로 돌아감). → ① 카메라 앱으로 나가지 않고 여기서 바로 찍기
+   ② 그래도 다시 열렸으면 프로필 편집 창을 되살려 안내 ③ 큰 원본을 통째로 들지 않고 바로 줄여 쓰기 */
+const PE_PHOTO_MAX=640, PE_PENDING_KEY='nm_pe_pending';
+let _pePickTs=0, _peClrT=0;
+function peNote(html){ const el=$('#peNote'); if(!el)return; el.innerHTML=html||''; el.hidden=!html; }
+function peSetPhoto(dataUrl){ peSel.photo=dataUrl; peSel.photoIsNew=true; renderPeAvatar(); renderPeIcons(); peNote(''); }
+async function peUseFile(f){
+  let url='';
+  try{
+    url=URL.createObjectURL(f);
+    const img=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('img')); i.src=url; });
+    const w0=img.naturalWidth, h0=img.naturalHeight; if(!w0||!h0) throw new Error('size');
+    const sc=Math.min(1,PE_PHOTO_MAX/Math.max(w0,h0)); const c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(w0*sc)); c.height=Math.max(1,Math.round(h0*sc));
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+    peSetPhoto(c.toDataURL('image/jpeg',.88));
+  }catch(e){   // 줄이지 못하는 형식이면 예전 방식 그대로
+    await new Promise(res=>{ const r=new FileReader(); r.onload=()=>{ peSetPhoto(r.result); res(); }; r.onerror=()=>{ toast('사진을 불러오지 못했어요'); res(); }; r.readAsDataURL(f); });
+  }finally{ if(url){ try{ URL.revokeObjectURL(url); }catch(e){} } }
+}
+function pePendingSet(){ _pePickTs=Date.now(); clearTimeout(_peClrT);
+  try{ if(authUser) localStorage.setItem(PE_PENDING_KEY, JSON.stringify({t:_pePickTs,uid:authUser.id,nick:$('#peNick').value,role:peSel.role})); }catch(e){} }
+function pePendingClear(){ clearTimeout(_peClrT); try{ localStorage.removeItem(PE_PENDING_KEY); }catch(e){} }
+function pePendingSoon(){ clearTimeout(_peClrT); _peClrT=setTimeout(pePendingClear,4000); }
+function pePendingHold(){ clearTimeout(_peClrT); }
+function pePickAlbum(){ const pf=$('#peFile'); if(!pf)return; pePendingSet(); try{ pf.value=''; }catch(e){} pf.click(); }
+/* 사진을 고르던 중 화면이 통째로 다시 열린 경우: 마이페이지의 프로필 편집 창을 되살리고(적던 닉네임·역할 포함) 안내 */
+function peResumeAfterReload(){
+  let d=null; try{ d=JSON.parse(localStorage.getItem(PE_PENDING_KEY)||'null'); }catch(e){}
+  if(!d) return false;
+  pePendingClear();
+  if(!(authUser && d.uid===authUser.id) || !(Date.now()-d.t>=0 && Date.now()-d.t<10*60*1000)) return false;
+  try{
+    go('my'); openProfileEdit();
+    if(typeof d.nick==='string' && d.nick.trim()) $('#peNick').value=d.nick;
+    if(d.role && roles.includes(d.role)){ peSel.role=d.role; renderRoleGrid(); }
+    peNote(peCanCamera()
+      ? '사진을 가져오는 동안 휴대폰이 화면을 새로 열어서 사진이 빠졌어요. 아래 <b>사진 찍기</b>로 찍으면 바로 들어가요.'
+      : '사진을 가져오는 동안 화면이 새로 열려서 사진이 빠졌어요. 한 번 더 선택해 주세요.');
+  }catch(e){ return false; }
+  return true;
+}
+/* 앱 안 카메라 (안드로이드): 카메라 앱으로 나가지 않으니 화면이 다시 열릴 일이 없음 */
+function peCanCamera(){ try{ return /Android/i.test(navigator.userAgent||'') && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }catch(e){ return false; } }
+let _camStream=null, _camFacing='user', _camSeq=0;
+function camStop(){ _camSeq++; try{ if(_camStream) _camStream.getTracks().forEach(t=>t.stop()); }catch(e){} _camStream=null;
+  const v=$('#camVideo'); if(v){ try{ v.srcObject=null; }catch(e){} } }
+async function camStart(){
+  const v=$('#camVideo'), msg=$('#camMsg'), shot=$('#camShot');
+  camStop(); const seq=_camSeq;
+  if(shot) shot.disabled=true; if(msg) msg.textContent='카메라를 여는 중…';
+  try{
+    let st;
+    try{ st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:_camFacing},width:{ideal:1280},height:{ideal:1280}},audio:false}); }
+    catch(e1){ if(e1 && (e1.name==='NotAllowedError'||e1.name==='SecurityError')) throw e1; st=await navigator.mediaDevices.getUserMedia({video:true,audio:false}); }
+    if(seq!==_camSeq || !$('#camOverlay').classList.contains('on')){ st.getTracks().forEach(t=>t.stop()); return; }   // 여는 사이에 창을 닫았거나 카메라를 바꾼 경우
+    _camStream=st; v.srcObject=st;
+    let fm=''; try{ fm=(st.getVideoTracks()[0].getSettings()||{}).facingMode||''; }catch(e){}
+    v.classList.toggle('mir',(fm||_camFacing)==='user');   // 앞 카메라는 거울처럼
+    try{ await v.play(); }catch(e){}
+    if(msg) msg.textContent='동그라미 안에 맞춰 찍어 주세요'; if(shot) shot.disabled=false;
+  }catch(e){
+    const denied=!!(e && (e.name==='NotAllowedError'||e.name==='SecurityError'));
+    closePeCamera();
+    peNote(denied ? '카메라 사용이 허용되지 않았어요. 휴대폰 설정에서 카메라를 허용하거나 <b>앨범에서 선택</b>을 눌러 주세요.'
+                  : '카메라를 열지 못했어요. <b>앨범에서 선택</b>을 눌러 주세요.');
+  }
+}
+function openPeCamera(){ if(!peCanCamera()){ pePickAlbum(); return; } peNote(''); open_('camOverlay'); camStart(); }
+function closePeCamera(){ camStop(); close_('camOverlay'); }
+function flipPeCamera(){ _camFacing=(_camFacing==='user')?'environment':'user'; camStart(); }
+function shootPeCamera(){
+  const v=$('#camVideo'); const w=v?v.videoWidth:0, h=v?v.videoHeight:0; if(!w||!h) return;
+  const side=Math.min(w,h), out=Math.min(PE_PHOTO_MAX,side);   // 화면에 보이는 가운데 정사각형 그대로
+  const c=document.createElement('canvas'); c.width=c.height=out; const g=c.getContext('2d');
+  if(v.classList.contains('mir')){ g.translate(out,0); g.scale(-1,1); }
+  g.drawImage(v,(w-side)/2,(h-side)/2,side,side,0,0,out,out);
+  const url=c.toDataURL('image/jpeg',.9);
+  closePeCamera(); peSetPhoto(url);
 }
 function renderPeAvatar(){
   const el=$('#peAv');
@@ -3331,8 +3448,17 @@ function renderRoleGrid(){
 document.addEventListener('DOMContentLoaded',()=>{
   try{hardenAutofill(document);}catch(e){}
   const pf=$('#peFile');
-  if(pf)pf.addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
-    const r=new FileReader();r.onload=()=>{peSel.photo=r.result;peSel.photoIsNew=true;renderPeAvatar();renderPeIcons();};r.readAsDataURL(f);});
+  if(pf){ pf.addEventListener('change',e=>{ pePendingClear(); const f=e.target.files[0]; if(!f)return; peUseFile(f); });
+    pf.addEventListener('cancel',pePendingClear); }
+  // 사진을 고르고 돌아온 뒤에도 화면이 그대로 살아 있으면 '고르는 중' 표시를 지움
+  // (바로 지우지 않고 몇 초 뒤에: '카메라/앨범' 고르는 창 → 카메라 앱으로 넘어가는 짧은 순간에 지워지지 않게)
+  window.addEventListener('focus',()=>{ if(Date.now()-_pePickTs>800) pePendingSoon(); });
+  window.addEventListener('blur',pePendingHold);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){ pePendingHold(); if($('#camOverlay')&&$('#camOverlay').classList.contains('on')) closePeCamera(); }   // 다른 앱으로 나가면 카메라는 끔
+    else pePendingSoon(); });
+  // 카메라 창이 어떤 방법으로 닫히든(뒤로가기 포함) 카메라를 반드시 끔
+  { const co=$('#camOverlay'); if(co && window.MutationObserver) new MutationObserver(()=>{ if(!co.classList.contains('on')) camStop(); }).observe(co,{attributes:true,attributeFilter:['class']}); }
   // 제목·본문을 고치면 '저장 안 된 변경'으로 표시 (닫기 확인용)
   const pt=$('#pTitle'); if(pt)pt.addEventListener('input',markDirty);
   const pb=$('#pBody'); if(pb)pb.addEventListener('input',markDirty);
@@ -10914,7 +11040,7 @@ if(SB){
   loadCategories();   // 로그인 전에도 관리자가 편집한 카테고리를 모두에게 반영
   loadCaptions();     // 사진 밑 캡션도 모두에게 반영
   loadCommCats();     // 커뮤니티 카테고리도 모두에게 반영
-  refreshSession().then(()=>{ pushSync(); pushMaybeAsk(); if(!pushOpenFromHash() && !openSharedPost() && !openHashView()) restoreLastView(); // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
+  refreshSession().then(()=>{ pushSync(); pushMaybeAsk(); if(!pushOpenFromHash() && !openSharedPost() && !openHashView()){ restoreLastView(); peResumeAfterReload(); } // 공유 링크로 왔으면 그 글, #about/#privacy/#terms면 그 페이지, 아니면 마지막 페이지
     if(_pwRecoveryLink) maybeOpenPwRecovery();                       // 비밀번호 재설정 메일의 링크로 들어온 경우
     else if(_authLinkExpired && !authUser){ openAuth('login'); authInfo('메일의 링크가 만료됐거나 이미 사용됐어요. 아래 <b>비밀번호를 잊으셨나요?</b>를 눌러 다시 받아 주세요.', true); } });
   SB.auth.onAuthStateChange((ev)=>{ refreshSession().then(()=>{ pushSync(); pushMaybeAsk(); if(ev==='PASSWORD_RECOVERY') maybeOpenPwRecovery(); }); });
