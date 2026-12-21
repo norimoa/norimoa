@@ -3527,6 +3527,13 @@ function syncMyAuthorEverywhere(){
   (window._dbPosts||[]).forEach(p=>{ if(authUser&&p.user_id===authUser.id)apply(p); });    // 실제 내 글(리로드 전 즉시 반영)
   try{ (communityDemo||[]).forEach(p=>{ if(p.tid==='me')apply(p); }); }catch(e){}           // 행정자료실 데모 글
   try{ (window._commPosts||[]).forEach(p=>{ if(authUser&&p.user_id===authUser.id)apply(p); }); }catch(e){}
+  // 이미 불러온 댓글·답글 중 내가 쓴 것
+  try{ const mineC=c=>SB?!!(authUser&&c&&c.userId===authUser.id):!!(c&&c.mine);
+    const fix=c=>{ if(!mineC(c))return; c.name=a.name; c.icon=a.icon; c.photo=a.photo; c.init=a.init; };
+    const cur=(typeof _currentPost!=='undefined')?_currentPost:null;
+    [...new Set((posts||[]).concat(window._dbPosts||[], cur?[cur]:[]))].forEach(p=>(p.comments||[]).forEach(c=>{ fix(c); (c.replies||[]).forEach(fix); }));
+    if(cur && $('#cmtList')) renderComments(cur);   // 열어 둔 글의 댓글 목록도 바로 새 이름으로
+  }catch(e){}
 }
 /* 내가 쓴 모든 글·행정자료 글의 저자 표시(이름·사진·아이콘)를 현재 프로필로 DB에서 일괄 갱신.
    author_role/author_avatar 컬럼이 없는 옛 스키마에서도 실패하지 않도록 이름·아이콘만으로 재시도한다. */
@@ -3537,6 +3544,9 @@ async function updateMyPostsAuthor(){
     if(error){ await SB.from('posts').update({author_name:nick,author_icon:icon}).eq('user_id',authUser.id); } }catch(e){}
   try{ const {error}=await SB.from('community_posts').update({author_name:nick,author_icon:icon,author_avatar:photo}).eq('user_id',authUser.id);
     if(error){ await SB.from('community_posts').update({author_name:nick,author_icon:icon}).eq('user_id',authUser.id); } }catch(e){}
+  // 내가 쓴 댓글·답글 (서버 설정상 고칠 수 없더라도, 화면에서는 loadComments가 지금 이름으로 보여 줌)
+  try{ const {error}=await SB.from('comments').update({author_name:nick,author_icon:icon,author_avatar:photo||''}).eq('user_id',authUser.id);
+    if(error){ await SB.from('comments').update({author_name:nick}).eq('user_id',authUser.id); } }catch(e){}
 }
 /* 로그인/로딩 시: 예전에 올린 내 글의 저자 표시가 현재 프로필과 다르면 자동으로 맞춰준다
    (이 기능이 없던 때 이름·사진을 바꾼 초기멤버도, 재로그인만으로 옛 글까지 새 이름·사진으로 반영) */
@@ -4317,14 +4327,14 @@ async function loadNotifs(){
     try{ const {data}=await SB.from('follows').select('follower_id,created_at').eq('following_id',authUser.id); folRows=data||[]; }catch(e){}
     likeRows.forEach(r=>{ if(r.user_id!==authUser.id)actorIds.add(r.user_id); });
     folRows.forEach(r=>actorIds.add(r.follower_id));
-    cmtRows.forEach(r=>{ if(r.user_id!==authUser.id && !r.author_name)actorIds.add(r.user_id); });
+    cmtRows.forEach(r=>{ if(r.user_id!==authUser.id)actorIds.add(r.user_id); });   // 댓글 쓴 사람도 지금 이름으로
     const nameMap={};
     if(actorIds.size){ try{ const {data}=await SB.from('profiles').select('id,nickname,icon,avatar_url').in('id',[...actorIds]);
-      (data||[]).forEach(p=>nameMap[p.id]={name:p.nickname||'선생님',icon:p.icon,photo:p.avatar_url}); }catch(e){} }
+      (data||[]).forEach(p=>nameMap[p.id]={name:p.nickname||'선생님',icon:p.icon,photo:p.avatar_url,gone:/^탈퇴요청_/.test(p.nickname||'')}); }catch(e){} }
     const mk=(id)=>nameMap[id]||{};
     likeRows.forEach(r=>{ if(r.user_id===authUser.id)return; const ts=r.created_at?+new Date(r.created_at):0; const m=mk(r.user_id);
       add({actorId:r.user_id,init:(m.name||'선')[0],name:m.name||'선생님',icon:m.icon,photo:m.photo,color:'#86736b',kind:'like',postId:r.post_id,ts,when:whenText(r.created_at),read:ts<=seen}); });
-    cmtRows.forEach(r=>{ if(r.user_id===authUser.id)return; const ts=r.created_at?+new Date(r.created_at):0; const m=mk(r.user_id); const nm=r.author_name||m.name||'선생님';
+    cmtRows.forEach(r=>{ if(r.user_id===authUser.id)return; const ts=r.created_at?+new Date(r.created_at):0; const m=mk(r.user_id); const nm=(m.gone?'':m.name)||r.author_name||m.name||'선생님';
       add({actorId:r.user_id,init:nm[0],name:nm,icon:r.author_icon||m.icon,photo:m.photo,color:'#86736b',kind:'comment',postId:r.post_id,text:r.text,ts,when:whenText(r.created_at),read:ts<=seen}); });
     folRows.forEach(r=>{ const ts=r.created_at?+new Date(r.created_at):0; const m=mk(r.follower_id);
       add({actorId:r.follower_id,init:(m.name||'선')[0],name:m.name||'선생님',icon:m.icon,photo:m.photo,color:'#86736b',kind:'follow',postId:null,ts,when:whenText(r.created_at),read:ts<=seen}); });
@@ -4334,12 +4344,26 @@ async function loadNotifs(){
   if(list.length || !notifications.length){ notifications=list.slice(0,80); }
   renderBell(); if($('#notifOverlay')&&$('#notifOverlay').classList.contains('on'))renderNotifList();
 }
+/* 여러 사람의 '지금' 프로필(이름·아이콘·사진)을 한 번에 가져옴. 나는 화면의 내 프로필 그대로, 탈퇴한 계정은 제외(저장된 이름 유지) */
+async function liveProfilesFor(ids){
+  const out={}; ids=[...new Set((ids||[]).filter(Boolean))];
+  if(SB && ids.length){
+    try{ const {data}=await SB.from('profiles').select('id,nickname,icon,avatar_url').in('id',ids);
+      (data||[]).forEach(pr=>{ if(pr && pr.nickname && !/^탈퇴요청_/.test(pr.nickname)) out[pr.id]={name:pr.nickname,icon:pr.icon||'',photo:pr.avatar_url||''}; }); }catch(e){}
+  }
+  if(authUser && !isGuest() && profile.nick && ids.includes(authUser.id)) out[authUser.id]={name:profile.nick,icon:profile.icon||'',photo:profile.photo||''};
+  return out;
+}
 /* 댓글 불러오기 (대댓글 중첩) */
 async function loadComments(p){
   if(!(SB && p && p.db)){ if(p&&!p.comments)p.comments=[]; return; }
   try{
     const {data}=await SB.from('comments').select('*').eq('post_id',p.id).order('created_at',{ascending:true});
-    const rows=data||[], mk=r=>({id:r.id,userId:r.user_id,name:r.author_name,icon:r.author_icon,photo:r.author_avatar,init:(r.author_name||'선')[0],color:'#86736b',when:whenText(r.created_at),text:r.text,replies:[]});
+    const rows=data||[];
+    // 댓글에 저장된 이름은 '쓴 당시' 이름 → 그 뒤 프로필을 바꿨으면 지금 이름·사진으로 보여 줌 (name0 = 쓴 당시 이름, '@이름' 표시에 씀)
+    const live=await liveProfilesFor(rows.map(r=>r.user_id));
+    const mk=r=>{ const lv=live[r.user_id], nm=(lv&&lv.name)||r.author_name;
+      return {id:r.id,userId:r.user_id,name:nm,name0:r.author_name,icon:lv?(lv.icon||''):r.author_icon,photo:lv?(lv.photo||''):r.author_avatar,init:(nm||'선')[0],color:'#86736b',when:whenText(r.created_at),text:r.text,replies:[]}; };
     const top=rows.filter(r=>!r.parent_id).map(mk), byId={}; top.forEach(c=>byId[c.id]=c);
     const rootOf={}; top.forEach(c=>rootOf[c.id]=c);
     rows.filter(r=>r.parent_id).forEach(r=>{const par=rootOf[r.parent_id];if(par){par.replies.push(mk(r)); rootOf[r.id]=par;}});   // 답글의 답글도 같은 댓글 아래로
@@ -5587,8 +5611,9 @@ function renderComments(p){
   if(!p.comments.length){box.innerHTML='<div class="empty" style="padding:14px 4px">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</div>';return;}
   p.comments.forEach((c,ci)=>{
     const names=[c.name].concat((c.replies||[]).map(r=>r.name)).filter(Boolean);
+    const alias={}; [c].concat(c.replies||[]).forEach(x=>{ if(x.name0 && x.name && x.name0!==x.name) alias[x.name0]=x.name; });   // 쓴 당시 이름 → 지금 이름
     const replies=(c.replies||[]).map((rp,ri)=>`<div class="reply"><div class="av sm" style="${avStyle(rp)}">${avInner(rp)}</div>
-      <div class="rb"><b>${esc(rp.name)}</b> <span class="when">${rp.when}</span>${canDelComment(rp)?`<button class="cmt-del" onclick="delReply(${ci},${ri})" title="답글 삭제">${ICO.trash} 삭제</button>`:''}<p>${mentionHtml(rp.text,names)}</p>
+      <div class="rb"><b>${esc(rp.name)}</b> <span class="when">${rp.when}</span>${canDelComment(rp)?`<button class="cmt-del" onclick="delReply(${ci},${ri})" title="답글 삭제">${ICO.trash} 삭제</button>`:''}<p>${mentionHtml(rp.text,names,alias)}</p>
         <button class="reply-btn" onclick="replyToReply(${ci},${ri})">${ICO.reply} 답글</button></div></div>`).join('');
     const el=document.createElement('div');el.className='cmt-row';
     el.innerHTML=`<div class="av" style="${avStyle(c)}">${avInner(c)}</div>
@@ -5603,10 +5628,13 @@ function renderComments(p){
   });
 }
 /* 답글 맨 앞의 '@닉네임'을 강조 (이 댓글 묶음에 있는 이름만) */
-function mentionHtml(text,names){
+function mentionHtml(text,names,alias){
   const t=String(text||''); if(t[0]!=='@') return esc(t);
-  const n=(names||[]).slice().sort((a,b)=>b.length-a.length).find(x=>t.startsWith('@'+x));
-  return n ? `<span class="mention">@${esc(n)}</span>${esc(t.slice(n.length+1))}` : esc(t);
+  names=names||[]; alias=alias||{};
+  const n=names.concat(Object.keys(alias)).sort((a,b)=>b.length-a.length).find(x=>t.startsWith('@'+x));
+  if(!n) return esc(t);
+  const show=names.includes(n)?n:(alias[n]||n);   // 이름을 바꾼 사람을 부른 답글은 지금 이름으로 보여 줌
+  return `<span class="mention">@${esc(show)}</span>${esc(t.slice(n.length+1))}`;
 }
 /* 내가 쓴 댓글/답글인지 (실모드: 내 user_id / 데모: mine 플래그) */
 function isMyComment(c){ return SB ? !!(authUser && c && c.userId===authUser.id) : !!(c && c.mine); }
