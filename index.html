@@ -6007,7 +6007,7 @@ function renderTopTeachers(){
   const top=Object.values(map).filter(t=>t.score>0).sort((a,b)=>b.score-a.score).slice(0,5);   // 이번 달 반응이 없는 선생님(0점)은 순위에 넣지 않음
   window.__topT={}; top.forEach(t=>window.__topT[t.key]=t.post);
   const TEYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  let html='<h4><span class="sec-bar"></span>이 달의 인기 선생님</h4>';
+  let html='<h4><span class="sec-bar"></span>이 달의 선생님</h4>';
   if(!top.length || top[0].score===0){ html+=`<div class="empty" style="padding:8px 0;font-size:12.5px">${SB?'이번 달 순위가 모이는 중이에요':'아직 순위가 모이는 중이에요'}</div>`; }
   const numW=top.reduce((m,t)=>Math.max(m,t.score.toLocaleString().length),1);   // 가장 긴 숫자에 맞춰 칸 폭을 같게 → 눈 아이콘과 숫자가 줄마다 같은 자리에
   if(top.length && top[0].score!==0) top.forEach((t,i)=>{
