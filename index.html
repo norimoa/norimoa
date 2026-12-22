@@ -6873,7 +6873,7 @@ function tripValsOf(p){ try{ const t=parseTrip((p&&p.desc)||'').trip; return (t&
 function tripSubMatch(p,cat,sub){
   const v=tripValsOf(p); if(!v) return false;
   if(cat==='찾아오는 현장체험학습') return String(v['종류']||'').split(',').map(x=>x.trim()).includes(sub);
-  return String(v['지역']||'').startsWith(sub);
+  return regionNorm(v['지역']).startsWith(regionNorm(sub));   // 예전 글의 '서울 강남구'도 '강남서초' 묶음으로 찾아짐
 }
 function tripBadgesHTML(p){
   const v=tripValsOf(p); if(!v) return '';
@@ -9683,10 +9683,26 @@ const TRIP_FORMS = {
 };
 /* 찾아오는 체험학습 '종류' (여러 개 선택 가능) */
 const TRIP_KINDS=['공연','요리','과학','전통놀이','도예','운동회','기타'];
-/* 현장체험학습 '지역': 서울은 구 단위, 지방은 시 이름만 */
-const SEOUL_GU=['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'];
+/* 현장체험학습 '지역': 서울은 교육지원청 단위(11곳)로 묶음, 지방은 시 이름만.
+   예전 글에 저장된 '서울 강남구' 같은 구 단위 값은 그대로 두고, 찾을 때만 묶음으로 읽는다(regionNorm). */
+const SEOUL_EDU=[
+  {n:'강남서초', gu:['강남구','서초구']},
+  {n:'강동송파', gu:['강동구','송파구']},
+  {n:'강서양천', gu:['강서구','양천구']},
+  {n:'남부',     gu:['구로구','금천구','영등포구']},
+  {n:'동부',     gu:['동대문구','중랑구']},
+  {n:'동작관악', gu:['동작구','관악구']},
+  {n:'북부',     gu:['노원구','도봉구']},
+  {n:'서부',     gu:['마포구','서대문구','은평구']},
+  {n:'성동광진', gu:['성동구','광진구']},
+  {n:'성북강북', gu:['성북구','강북구']},
+  {n:'중부',     gu:['종로구','중구','용산구']}
+];
+const SEOUL_GU_TO_EDU={}; SEOUL_EDU.forEach(e=>e.gu.forEach(g=>{ SEOUL_GU_TO_EDU[g]=e.n; }));
+/* '서울 강남구'(예전 구 단위) → '서울 강남서초'. 그 밖의 값은 그대로 */
+function regionNorm(v){ v=String(v||'').trim(); const m=v.match(/^서울\s+(\S+구)$/); return (m&&SEOUL_GU_TO_EDU[m[1]])?('서울 '+SEOUL_GU_TO_EDU[m[1]]):v; }
 const TRIP_REGIONS=[
-  {g:'서울특별시', p:'서울', items:SEOUL_GU},
+  {g:'서울특별시', p:'서울', items:SEOUL_EDU.map(e=>e.n), sub:SEOUL_EDU.reduce((o,e)=>{ o[e.n]=e.gu.join('·'); return o; },{})},
   {g:'경기도', p:'경기', items:['수원시','성남시','의정부시','안양시','부천시','광명시','평택시','동두천시','안산시','고양시','과천시','구리시','남양주시','오산시','시흥시','군포시','의왕시','하남시','용인시','파주시','이천시','안성시','김포시','화성시','광주시','양주시','포천시','여주시']},
   {g:'강원특별자치도', p:'강원', items:['춘천시','원주시','강릉시','동해시','태백시','속초시','삼척시']},
   {g:'충청북도', p:'충북', items:['청주시','충주시','제천시']},
@@ -9702,8 +9718,9 @@ TRIP_REGIONS.forEach(r=>{ r.items=r.items.slice().sort((x,y)=>x.localeCompare(y,
 const TRIP_REGION_OTHER='그 외 지역';
 /* 지역 <option> 목록. forFilter=true면 '서울 전체' 같은 묶음 선택지도 넣음 */
 function regionOptionsHTML(sel, forFilter){
+  sel=regionNorm(sel);
   return TRIP_REGIONS.map(r=>{
-    const opts=r.items.map(it=>{ const v=r.p?(r.p+' '+it):it; return `<option value="${esc(v)}"${v===sel?' selected':''}>${esc(it)}</option>`; }).join('');
+    const opts=r.items.map(it=>{ const v=r.p?(r.p+' '+it):it; const lb=(r.sub&&r.sub[it])?(it+' ('+r.sub[it]+')'):it; return `<option value="${esc(v)}"${v===sel?' selected':''}>${esc(lb)}</option>`; }).join('');
     const all=(forFilter&&r.p)?`<option value="${esc(r.p)}"${r.p===sel?' selected':''}>${esc(r.p)} 전체</option>`:'';
     return `<optgroup label="${esc(r.g)}">${all}${opts}</optgroup>`;
   }).join('')+`<option value="${TRIP_REGION_OTHER}"${sel===TRIP_REGION_OTHER?' selected':''}>${TRIP_REGION_OTHER} (군 단위 등)</option>`;
