@@ -6472,26 +6472,48 @@ function sbCurTrip(){ const all=sbTripPosts(); if(!all.length) return null; cons
   const pool=all.slice(0,8); return {p:pool[sbDay()%pool.length]}; }
 function sbTripSub(p){ const v=tripValsOf(p)||{}; const cat=(p.categories||[]).concat(p.tags||[]).map(tripCatOf).find(Boolean)||TRIP_CATS[0];
   return {cat, text:[String(v['지역']||'').trim(), cat==='현장체험학습'?'현장체험학습':'찾아오는 체험학습'].filter(Boolean).join(' · ')}; }
+/* 둘러보기에서 해시태그·카테고리·검색으로 좁혀 보는 중이면, 그 결과 글들에서 고른 환경구성 사진·상품 (인기 많은 글 먼저).
+   좁혀 보는 중이 아니면 null → 평소 박스(오늘의 추천 등)를 그대로 보여 줌 */
+function sbRelated(){
+  const labels=browseLabels(), q=(($('#brSearch')||{}).value||'').trim();
+  if(!labels.length && !q) return null;
+  const list=(window._browse||[]).filter(canSeePost);
+  const env=[], seenP=new Set(); let prod=null;
+  list.forEach(p=>{ imagesOf(p).forEach((im,ii)=>{ if(!im||!im.img) return;
+    if(im.env) env.push({p,im,ii,pid:p.id});
+    if(!prod) (im.spots||[]).forEach(sp=>{ if(prod||!sp||!sbUrl(sp.url)||!String(sp.name||'').trim()) return; const key=productKey(sp); if(key) prod={key,p,im,ii,sp}; }); }); });
+  const first=env.filter(t=>{ const k=String(t.pid); if(seenP.has(k)) return false; seenP.add(k); return true; });   // 되도록 서로 다른 글의 사진
+  const picks=first.concat(env.filter(t=>!first.includes(t))).slice(0,4);
+  const go=()=>{   // '관련 환경구성 더 보기': 환경구성 모아보기를 같은 주제(또는 같은 검색어)로 열기
+    const l=labels[0]||'', topic=l?envTopicList().find(t=>sameCat(t,l)||dePlay(t)===dePlay(l)):'';
+    openEnv();
+    if(topic) setEnvTopic(topic); else { const es=$('#envSearch'); if(es){ es.value=noSpace(l||q).replace(/^#/,''); renderEnv(); } }
+  };
+  return {env:{list:picks,go}, prod};
+}
 function sbCover(p){ const im=imagesOf(p).filter(x=>x&&x.img); return im.find(x=>x.cover===true)||im[0]||null; }
 function renderSideBoxes(){
   const admin=isAdmin(), ed=k=>admin?`<button class="sb-edit" type="button" onclick="event.stopPropagation();openSbPick('${k}')">✎ 수정</button>`:'';
-  const head=(k,t)=>`<h4><span class="sec-bar"></span>${t}${ed(k)}</h4>`;
-  const cp=sbCurProd(), ce=sbCurEnv(), ct=sbCurTrip();
+  const head=(k,t,noEd)=>`<h4><span class="sec-bar"></span>${t}${noEd?'':ed(k)}</h4>`;
+  const cp0=sbCurProd(), ce0=sbCurEnv(), ct=sbCurTrip();
   // 각 박스 내용 채우기 (el: 웹 오른쪽 박스 또는 모바일 카드, mob: 모바일 카드면 간단하게)
   // 환경구성 모아보기: 큰 사진 1장 (+ 웹은 작은 사진 3장) → 사진은 그 글의 그 사진으로, 아래 글씨는 모아보기로
-  const fillEnv=(el,mob)=>{
-    if(!ce.list.length){ el.innerHTML=head('env','환경구성 모아보기')+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>'; return; }
+  const fillEnv=(el,mob,rel)=>{   // rel: 해시태그·검색 결과와 관련된 것만 보여 줄 때 {list, go}
+    const ce=rel||ce0, ttl=rel?'관련 환경구성':'환경구성 모아보기';
+    if(!ce.list.length){ el.innerHTML=head('env',ttl,!!rel)+'<div class="sb-none">환경구성으로 표시된 사진이 아직 없어요.</div>'; return; }
     const m=ce.list[0], th=mob?[]:ce.list.slice(1,4);
-    el.innerHTML=head('env','환경구성 모아보기')+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span></div></div>
+    el.innerHTML=head('env',ttl,!!rel)+`<div class="sb-photo" title="이 사진이 있는 글 보기"><img alt="" loading="lazy" decoding="async"><div class="sb-cap"><span>${esc(sbPostTitle(m.p))}</span></div></div>
       ${th.length?`<div class="sb-thumbs">${th.map(t=>`<img alt="" loading="lazy" decoding="async" title="${esc(sbPostTitle(t.p))}">`).join('')}</div>`:''}
-      <span class="sb-go" onclick="openEnv()">환경구성 모아보기 ›</span>`;
+      <span class="sb-go">${rel?'관련 환경구성 더 보기 ›':'환경구성 모아보기 ›'}</span>`;
+    el.querySelector('.sb-go').onclick=()=>{ if(rel&&rel.go) rel.go(); else openEnv(); };
     el.querySelector('.sb-photo img').src=m.im.img; el.querySelector('.sb-photo').onclick=()=>sbOpenPhoto(m.p,m.ii);
     el.querySelectorAll('.sb-thumbs img').forEach((g,i)=>{ g.src=th[i].im.thumb||th[i].im.img; g.onclick=()=>sbOpenPhoto(th[i].p,th[i].ii); }); };
   // 오늘의 추천 상품: 구매 링크를 태그한 사진 + 상품 이름
-  const fillProd=(el,mob)=>{
-    if(!cp){ el.innerHTML=head('prod','오늘의 추천 상품')+'<div class="sb-none">구매 링크가 걸린 상품이 아직 없어요.</div>'; return; }
+  const fillProd=(el,mob,rel)=>{   // rel: 해시태그·검색 결과와 관련된 상품 하나
+    const cp=rel||cp0, ttl=rel?'관련 상품':'오늘의 추천 상품';
+    if(!cp){ el.innerHTML=head('prod',ttl,!!rel)+'<div class="sb-none">구매 링크가 걸린 상품이 아직 없어요.</div>'; return; }
     const x=Math.max(0,Math.min(100,+cp.sp.x||50)), y=Math.max(0,Math.min(100,+cp.sp.y||50)), mall=spotMall(cp.sp);
-    el.innerHTML=head('prod','오늘의 추천 상품')+`<div class="sb-photo" title="상품 자세히 보기"><img alt="" loading="lazy" decoding="async" style="object-position:${x}% ${y}%"><span class="sb-pin" style="left:${x}%;top:${y}%">+</span></div>
+    el.innerHTML=head('prod',ttl,!!rel)+`<div class="sb-photo" title="상품 자세히 보기"><img alt="" loading="lazy" decoding="async" style="object-position:${x}% ${y}%"><span class="sb-pin" style="left:${x}%;top:${y}%">+</span></div>
       <div class="sb-prod"><div class="nm"><b>${esc(cp.sp.name)}</b>${mall?`<small>${esc(mall)}</small>`:''}</div><a class="sb-buy" target="_blank" rel="noopener noreferrer">구매하기 ↗</a></div>
       ${mob?'':`<div class="sb-from">이 상품을 쓴 놀이 · <b>${esc(sbPostTitle(cp.p))}</b></div>`}`;
     el.querySelector('.sb-photo img').src=cp.im.img; el.querySelector('.sb-buy').href=sbUrl(cp.sp.url);
@@ -6505,13 +6527,19 @@ function renderSideBoxes(){
       <span class="sb-go">체험학습 모아보기 ›</span>`;
     el.querySelector('.sb-photo img').src=cv?cv.img:''; el.querySelector('.sb-photo').onclick=()=>openPost(ct.p); el.querySelector('.sb-go').onclick=()=>openTrip(sub.cat); };
   // 순서: 환경구성 → 추천 상품 → 체험학습. 보여 줄 것이 없는 박스는 방문자에게 숨김(관리자에게는 안내 문구)
-  const boxes=[['env','#sbEnv',fillEnv,ce.list.length>0],['prod','#sbProd',fillProd,!!cp],['trip','#sbTrip',fillTrip,!!ct]];
+  const boxes=[['env','#sbEnv',fillEnv,ce0.list.length>0],['prod','#sbProd',fillProd,!!cp0],['trip','#sbTrip',fillTrip,!!ct]];
   boxes.forEach(([k,q,fn,has])=>{ const el=$(q); if(!el) return; el.style.display=(has||admin)?'':'none'; fn(el,false); });   // 웹: 오른쪽 줄
   const row=$('#mbRow'), sec=$('#mbRowSec');                                                                              // 모바일: 인기놀이 아래 카드 줄
-  if(row&&sec){ const keep=row.scrollLeft; row.innerHTML='';
-    boxes.forEach(([k,q,fn,has])=>{ if(!(has||admin)) return; const c=document.createElement('div'); c.className='mb-card sb mb-'+k; fn(c,true); row.appendChild(c); });
-    { const tp=$('#topTeachersPanel');   // 맨 오른쪽(체험학습 다음): 이 달의 인기 선생님
-      if(tp && tp.innerHTML.trim()){ const c=document.createElement('div'); c.className='mb-card mb-teach'; c.innerHTML=tp.innerHTML; row.appendChild(c); } }
+  if(row&&sec){ const rel=sbRelated(); const keep=(!!rel)===(!!row._rel)?row.scrollLeft:0; row._rel=!!rel; window._mbRel=!!rel; row.innerHTML='';
+    const card=(k,fn,arg)=>{ const c=document.createElement('div'); c.className='mb-card sb mb-'+k; fn(c,true,arg); row.appendChild(c); };
+    if(rel){   // 해시태그·카테고리·검색으로 좁혀 보는 중: 그 결과와 관련된 환경구성·상품만 (없으면 그 박스는 안 보임). 체험학습·인기 선생님은 빼기
+      if(rel.env.list.length) card('env',fillEnv,rel.env);
+      if(rel.prod) card('prod',fillProd,rel.prod);
+    } else {
+      boxes.forEach(([k,q,fn,has])=>{ if(!(has||admin)) return; card(k,fn); });
+      const tp=$('#topTeachersPanel');   // 맨 오른쪽(체험학습 다음): 이 달의 인기 선생님
+      if(tp && tp.innerHTML.trim()){ const c=document.createElement('div'); c.className='mb-card mb-teach'; c.innerHTML=tp.innerHTML; row.appendChild(c); }
+    }
     sec.classList.toggle('empty', !row.children.length); row.scrollLeft=keep;
     if(!row._barOn){ row._barOn=true; row.addEventListener('scroll',mbBarSync,{passive:true}); window.addEventListener('resize',mbBarSync); if(window.ResizeObserver) new ResizeObserver(mbBarSync).observe(row); }   // 다른 화면에 있다가 돌아와도(폭 0 → 보임) 다시 맞춤
     mbBarSync(); requestAnimationFrame(mbBarSync); }
@@ -7036,6 +7064,7 @@ function renderBrowseFeed(keep){
   // 카테고리 선택·해시태그 검색 시엔 인기순(좋아요·저장·조회 많은 순)으로 정렬
   if(browseFilter||browseExtra.length||q){ list=list.slice().sort((a,b)=>popScore(b)-popScore(a)); }
   window._browse=list;
+  if(browseLabels().length||q||window._mbRel){ try{ renderSideBoxes(); }catch(e){} }   // 위쪽 카드 줄: 좁혀 보는 중엔 관련 환경구성·상품만, 풀면 평소대로
   const fb=$('#brFilterBar');
   fb.innerHTML=_labels.length?_labels.map(l=>`<div class="filter-chip">#${esc(noSpace(l))} <span onclick="removeBrowseFilter('${String(l).replace(/'/g,"\\'")}')">✕</span></div>`).join('')+(_tcat?tripSubBarHTML(_tcat,list.length):''):'';
   // 검색·필터가 켜져 있으면 추천 섹션을 숨겨 결과가 맨 위에 오게 한다
