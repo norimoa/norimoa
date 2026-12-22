@@ -6873,7 +6873,8 @@ function tripValsOf(p){ try{ const t=parseTrip((p&&p.desc)||'').trip; return (t&
 function tripSubMatch(p,cat,sub){
   const v=tripValsOf(p); if(!v) return false;
   if(cat==='찾아오는 현장체험학습') return String(v['종류']||'').split(',').map(x=>x.trim()).includes(sub);
-  return regionNorm(v['지역']).startsWith(regionNorm(sub));   // 예전 글의 '서울 강남구'도 '강남서초' 묶음으로 찾아짐
+  const r=regionNorm(v['지역']), q=regionNorm(sub);   // 예전 글의 '서울 강남구'·'경기 수원시'도 지금 묶음('강남서초'·'경기')으로 찾아짐
+  return r===q || r.startsWith(q+' ');
 }
 function tripBadgesHTML(p){
   const v=tripValsOf(p); if(!v) return '';
@@ -9683,7 +9684,7 @@ const TRIP_FORMS = {
 };
 /* 찾아오는 체험학습 '종류' (여러 개 선택 가능) */
 const TRIP_KINDS=['공연','요리','과학','전통놀이','도예','운동회','기타'];
-/* 현장체험학습 '지역': 서울은 교육지원청 단위(11곳)로 묶음, 지방은 시 이름만.
+/* 현장체험학습 '지역': 서울은 교육지원청 단위(11곳)로 묶음, 그 밖은 시·도 단위.
    예전 글에 저장된 '서울 강남구' 같은 구 단위 값은 그대로 두고, 찾을 때만 묶음으로 읽는다(regionNorm). */
 const SEOUL_EDU=[
   {n:'강남서초', gu:['강남구','서초구']},
@@ -9699,31 +9700,26 @@ const SEOUL_EDU=[
   {n:'중부',     gu:['종로구','중구','용산구']}
 ];
 const SEOUL_GU_TO_EDU={}; SEOUL_EDU.forEach(e=>e.gu.forEach(g=>{ SEOUL_GU_TO_EDU[g]=e.n; }));
-/* '서울 강남구'(예전 구 단위) → '서울 강남서초'. 그 밖의 값은 그대로 */
-function regionNorm(v){ v=String(v||'').trim(); const m=v.match(/^서울\s+(\S+구)$/); return (m&&SEOUL_GU_TO_EDU[m[1]])?('서울 '+SEOUL_GU_TO_EDU[m[1]]):v; }
-const TRIP_REGIONS=[
-  {g:'서울특별시', p:'서울', items:SEOUL_EDU.map(e=>e.n), sub:SEOUL_EDU.reduce((o,e)=>{ o[e.n]=e.gu.join('·'); return o; },{})},
-  {g:'경기도', p:'경기', items:['수원시','성남시','의정부시','안양시','부천시','광명시','평택시','동두천시','안산시','고양시','과천시','구리시','남양주시','오산시','시흥시','군포시','의왕시','하남시','용인시','파주시','이천시','안성시','김포시','화성시','광주시','양주시','포천시','여주시']},
-  {g:'강원특별자치도', p:'강원', items:['춘천시','원주시','강릉시','동해시','태백시','속초시','삼척시']},
-  {g:'충청북도', p:'충북', items:['청주시','충주시','제천시']},
-  {g:'충청남도', p:'충남', items:['천안시','공주시','보령시','아산시','서산시','논산시','계룡시','당진시']},
-  {g:'전북특별자치도', p:'전북', items:['전주시','군산시','익산시','정읍시','남원시','김제시']},
-  {g:'전라남도', p:'전남', items:['목포시','여수시','순천시','나주시','광양시']},
-  {g:'경상북도', p:'경북', items:['포항시','경주시','김천시','안동시','구미시','영주시','영천시','상주시','문경시','경산시']},
-  {g:'경상남도', p:'경남', items:['창원시','진주시','통영시','사천시','김해시','밀양시','거제시','양산시']},
-  {g:'제주특별자치도', p:'제주', items:['제주시','서귀포시']},
-  {g:'광역시 · 세종', p:'', items:['인천광역시','부산광역시','대구광역시','대전광역시','광주광역시','울산광역시','세종특별자치시']}
-];
-TRIP_REGIONS.forEach(r=>{ r.items=r.items.slice().sort((x,y)=>x.localeCompare(y,'ko')); });   // 각 지역의 시·구는 가나다순
-const TRIP_REGION_OTHER='그 외 지역';
-/* 지역 <option> 목록. forFilter=true면 '서울 전체' 같은 묶음 선택지도 넣음 */
+/* 서울 외 지역은 시·도 단위로만 고른다 (가나다순) */
+const TRIP_SIDO=['강원','경기','경남','경북','광주','대구','대전','부산','세종','울산','인천','전남','전북','제주','충남','충북'];
+const TRIP_REGION_OTHER='그 외 지역';   // 예전 글에만 남아 있는 값 (새로 고를 수는 없음)
+/* 예전 값 → 지금 묶음으로 읽기. 저장된 글은 바꾸지 않고, 찾을 때·고를 때만 쓴다.
+   '서울 강남구' → '서울 강남서초', '경기 수원시' → '경기', '인천광역시' → '인천', '세종특별자치시' → '세종' */
+function regionNorm(v){
+  v=String(v||'').trim(); let m;
+  if((m=v.match(/^서울\s+(\S+구)$/)) && SEOUL_GU_TO_EDU[m[1]]) return '서울 '+SEOUL_GU_TO_EDU[m[1]];
+  if((m=v.match(/^(경기|강원|충북|충남|전북|전남|경북|경남|제주)\s+\S+$/))) return m[1];
+  if((m=v.match(/^(인천|부산|대구|대전|광주|울산)광역시$/))) return m[1];
+  if(/^세종(특별자치시)?$/.test(v)) return '세종';
+  return v;
+}
+/* 지역 <option> 목록. forFilter=true면 '서울 전체' 선택지도 넣음 */
 function regionOptionsHTML(sel, forFilter){
   sel=regionNorm(sel);
-  return TRIP_REGIONS.map(r=>{
-    const opts=r.items.map(it=>{ const v=r.p?(r.p+' '+it):it; const lb=(r.sub&&r.sub[it])?(it+' ('+r.sub[it]+')'):it; return `<option value="${esc(v)}"${v===sel?' selected':''}>${esc(lb)}</option>`; }).join('');
-    const all=(forFilter&&r.p)?`<option value="${esc(r.p)}"${r.p===sel?' selected':''}>${esc(r.p)} 전체</option>`:'';
-    return `<optgroup label="${esc(r.g)}">${all}${opts}</optgroup>`;
-  }).join('')+`<option value="${TRIP_REGION_OTHER}"${sel===TRIP_REGION_OTHER?' selected':''}>${TRIP_REGION_OTHER} (군 단위 등)</option>`;
+  const opt=(v,lb)=>`<option value="${esc(v)}"${v===sel?' selected':''}>${esc(lb)}</option>`;
+  const seoul=(forFilter?opt('서울','서울 전체'):'')+SEOUL_EDU.map(e=>opt('서울 '+e.n, e.n+' ('+e.gu.join('·')+')')).join('');
+  return `<optgroup label="서울">${seoul}</optgroup><optgroup label="다른 지역">${TRIP_SIDO.map(n=>opt(n,n)).join('')}</optgroup>`
+    +(sel===TRIP_REGION_OTHER?opt(TRIP_REGION_OTHER,TRIP_REGION_OTHER):'');
 }
 function tripPh(l){ return ({'주소':'도로명·지번 주소','입장료':'예: 유아: 무료 / 성인: 3,000원','식당 여부':'예: 3층에 도시락 먹을 공간 있음 / 2층에 푸드코트 있음','홈페이지/연락처':'예: www.site.com · 02-000-0000','주차':'예: 버스 주차 가능 / 주차비 1시간에 1,500원','업체명':'','연락처':'예: 010-0000-0000','소요시간':'예: 약 50분','비용':'예: 1인 8,000원'})[l]||''; }
 let _tripVals=null;   // {cat, vals:{항목:값}}
