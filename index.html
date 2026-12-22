@@ -1475,7 +1475,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .back-btn.back-ic svg{display:block}
   /* 모아보기 페이지: 제목 왼쪽의 작은 '뒤로' 상자 (글 상세의 ‹ 상자와 같은 모양) */
   .h1-back{display:flex;align-items:center;gap:10px}
-  .head-back{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:13px;border:1px solid var(--line);background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.06);color:#3b2f2a;cursor:pointer}
+  .head-back{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:58px;height:46px;padding:0;border-radius:14px;border:1px solid var(--line);background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.06);color:#3b2f2a;cursor:pointer}   /* 크기는 글 상세의 ‹ 상자와 똑같이 */
+  @media(max-width:520px){ .head-back{width:52px;height:42px} }
+  @media(max-width:420px){ .head-back{width:50px;height:41px} }
   .head-back svg{display:block}
   .head-back:active{background:#f6f1ee}
   .post-sticky-head #detailDock{flex:1;min-width:0;margin:0;display:flex}
