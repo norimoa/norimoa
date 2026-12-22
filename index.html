@@ -1243,6 +1243,17 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   }
   .env-order-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;margin:4px 0 0 8px;white-space:nowrap}
   .env-order-btn svg{vertical-align:0}
+  /* 순서 창: 끌어서 옮기기 */
+  #envOrderList{position:relative}
+  .eo-row{position:relative;padding-left:2px;background:#fff}
+  .eo-grip{flex:0 0 auto;width:34px;height:36px;display:grid;place-items:center;color:#b7a69b;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:8px}
+  .eo-grip svg{width:18px;height:18px;display:block;pointer-events:none}
+  .eo-grip:hover{color:#8a7166;background:#faf3ef}
+  @media(hover:hover) and (pointer:fine){ .eo-row{cursor:grab} .eo-row .imgr-mv{cursor:pointer} }
+  .eo-dragging,.eo-dragging *{-webkit-user-select:none;user-select:none}
+  .eo-dragging .eo-row,.eo-dragging .eo-grip{cursor:grabbing}
+  .eo-row.dragging{z-index:5;transition:none!important;border-color:#d9a9b8;box-shadow:0 10px 24px rgba(90,60,50,.22);background:#fffafb}
+  .eo-row.dragging .eo-grip{color:#c04c78}
   .tsub-sel{border:1px solid #e7dcd6;border-radius:12px;padding:8px 12px;font-size:13.5px;font-family:inherit;background:#fff;color:#444;max-width:100%}
   .tsub-n{font-size:12.5px;color:var(--sub);margin-left:4px}
   .trip-star-row{flex:1;display:flex;align-items:center;gap:2px}
@@ -2586,7 +2597,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   <div class="modal" style="max-width:460px;max-height:90vh;display:flex;flex-direction:column">
     <div class="modal-head"><b>환경구성 주제 순서</b><button class="x" onclick="close_('envOrderOverlay')">×</button></div>
     <div class="up-body">
-      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">화살표로 위·아래로 옮기면 바로 저장돼요. 맨 위 주제가 ‘전체’ 바로 다음에 보여요.</p>
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">왼쪽 손잡이를 잡고 끌어서 옮기거나, 화살표로 한 칸씩 옮길 수 있어요. 옮기면 바로 저장돼요.</p>
       <div id="envOrderList"></div>
       <button type="button" class="fa-btn" id="envOrderReset" onclick="resetEnvTopicOrder()" style="margin-top:8px">기본 순서로 되돌리기</button>
     </div>
@@ -7733,14 +7744,74 @@ function renderEnvOrder(){
   const DN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const list=envTopicList();
   list.forEach((it,i)=>{
-    const r=document.createElement('div'); r.className='imgr-ord';
-    r.innerHTML=`<span class="no">${i+1}</span><span class="lb">${esc(it)}</span>`+
+    const r=document.createElement('div'); r.className='imgr-ord eo-row'; r.dataset.l=it;
+    r.innerHTML=`<span class="eo-grip" title="끌어서 순서 바꾸기" aria-label="끌어서 순서 바꾸기">${EO_GRIP}</span><span class="no">${i+1}</span><span class="lb">${esc(it)}</span>`+
       `<button class="imgr-mv" data-d="-1" aria-label="위로" title="위로"${i===0?' disabled':''}>${UP}</button>`+
       `<button class="imgr-mv" data-d="1" aria-label="아래로" title="아래로"${i===list.length-1?' disabled':''}>${DN}</button>`;
     r.querySelectorAll('.imgr-mv').forEach(b=>b.onclick=()=>moveEnvTopic(i, +b.dataset.d));
     box.appendChild(r);
   });
+  enableEnvOrderDrag(box);
   const rs=$('#envOrderReset'); if(rs) rs.style.display=(window._envTopicOrder||[]).length?'':'none';
+}
+const EO_GRIP='<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+/* 순서 창: 줄을 끌어서 옮기기. 휴대폰은 왼쪽 손잡이를 잡고, 마우스는 줄 어디든 잡고 끌 수 있음.
+   끄는 줄은 그 자리에 둔 채(잡은 손가락을 놓치지 않게) 이웃 줄을 앞뒤로 옮기고, 놓을 때 한 번만 저장한다. */
+function enableEnvOrderDrag(box){
+  const sc=box.closest('.up-body')||box;
+  let d=null;
+  const renum=()=>[...box.children].forEach((r,i)=>{ const n=r.querySelector('.no'); if(n)n.textContent=i+1; });
+  const slide=(el,fn)=>{ const a=el.offsetTop; fn(); const dy=a-el.offsetTop; if(dy){ el.style.transition='none'; el.style.transform=`translateY(${dy}px)`; void el.offsetHeight; el.style.transition='transform .14s ease'; el.style.transform=''; } };
+  const place=()=>{
+    if(!d) return;
+    const local=d.y-box.getBoundingClientRect().top, row=d.row;
+    let go=true, guard=0;
+    while(go && guard++<60){ go=false;
+      const cy=local-d.grab+d.h/2, prev=row.previousElementSibling, next=row.nextElementSibling;
+      // 끄는 줄의 가운데가 이웃 줄 안으로 들어가면(반 칸쯤 움직이면) 자리를 바꿈 → 놓으면 가장 가까운 칸에 들어감
+      if(prev && cy<prev.offsetTop+prev.offsetHeight){ slide(prev,()=>box.insertBefore(prev,row.nextSibling)); go=true; d.moved=true; }
+      else if(next && cy>next.offsetTop){ slide(next,()=>box.insertBefore(next,row)); go=true; d.moved=true; }
+    }
+    const max=box.offsetHeight-d.h, top=Math.max(-6,Math.min(max+6,local-d.grab));
+    row.style.transform=`translateY(${top-row.offsetTop}px)`;
+    if(d.moved) renum();
+  };
+  const tick=()=>{   // 창 위·아래 끝 가까이로 끌면 목록이 저절로 따라 움직임
+    if(!d) return;
+    const r=sc.getBoundingClientRect(), edge=46;
+    let v=0; if(d.y<r.top+edge) v=-Math.ceil((r.top+edge-d.y)/5); else if(d.y>r.bottom-edge) v=Math.ceil((d.y-(r.bottom-edge))/5);
+    if(v){ const b=sc.scrollTop; sc.scrollTop=b+Math.max(-14,Math.min(14,v)); if(sc.scrollTop!==b) place(); }
+    d.raf=requestAnimationFrame(tick);
+  };
+  const finish=async(cancelled)=>{
+    if(!d) return; const cur=d; d=null;
+    cancelAnimationFrame(cur.raf);
+    cur.row.classList.remove('dragging'); cur.row.style.transform=''; box.classList.remove('eo-dragging');
+    const labels=[...box.children].map(r=>r.dataset.l), before=cur.before;
+    if(cancelled || labels.join('\n')===before.join('\n')){ if(cancelled){ window._envTopicOrder=cur.prevOrder; } renderEnvOrder(); return; }
+    window._envTopicOrder=labels; renderEnvTopics(); renderEnvOrder();   // 화면은 바로 바꾸고
+    try{ await saveEnvTopicOrder(labels); }                             // 저장은 놓을 때 한 번
+    catch(e){ window._envTopicOrder=cur.prevOrder; renderEnvTopics(); renderEnvOrder(); toast('순서 저장 실패: '+(e.message||e)); }
+  };
+  [...box.children].forEach(row=>{
+    const start=e=>{
+      if(d || !canOrderEnvTopics()) return;
+      if(e.button!=null && e.button>0) return;
+      const onGrip=!!e.target.closest('.eo-grip');
+      if(!onGrip && (e.pointerType!=='mouse' || e.target.closest('button'))) return;   // 손가락은 손잡이만(목록 스크롤과 헷갈리지 않게)
+      e.preventDefault();
+      const r=row.getBoundingClientRect();
+      d={row, id:e.pointerId, y:e.clientY, grab:e.clientY-r.top, h:r.height, moved:false, raf:0, before:[...box.children].map(x=>x.dataset.l), prevOrder:(window._envTopicOrder||[]).slice()};
+      try{ row.setPointerCapture(e.pointerId); }catch(_){}
+      row.classList.add('dragging'); box.classList.add('eo-dragging');
+      d.raf=requestAnimationFrame(tick);
+    };
+    row.addEventListener('pointerdown',start);
+    row.addEventListener('pointermove',e=>{ if(!d||d.row!==row||e.pointerId!==d.id) return; e.preventDefault(); d.y=e.clientY; place(); });
+    row.addEventListener('pointerup',e=>{ if(d&&d.row===row&&e.pointerId===d.id) finish(false); });
+    row.addEventListener('pointercancel',e=>{ if(d&&d.row===row&&e.pointerId===d.id) finish(true); });
+    row.addEventListener('lostpointercapture',e=>{ if(d&&d.row===row&&e.pointerId===d.id) finish(false); });
+  });
 }
 async function moveEnvTopic(i, d){
   if(!canOrderEnvTopics()) return;
