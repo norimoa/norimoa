@@ -1233,6 +1233,12 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   @media(max-width:520px){ .ti-thumb{flex-basis:92px;width:92px;height:92px} .ti-title{font-size:15.5px} .trip-tabs button{font-size:13.5px;padding:10px 4px} .trip-write-btn{padding:10px 15px;font-size:14px} .trip-head h1{font-size:22px} }
   .tsub-chip{border:1px solid #e7dcd6;background:#fff;color:#7a6a60;border-radius:16px;padding:6px 13px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}
   .tsub-chip.on{background:var(--coral);border-color:var(--coral);color:#fff}
+  /* 환경구성 모아보기: 놀이 주제 버튼 줄 */
+  .env-topics{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+  .env-topics:empty{display:none}
+  .env-topics .tsub-chip{flex:0 0 auto;white-space:nowrap}
+  .env-topics.one-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-18px;margin-right:-18px;padding:2px 18px}
+  .env-topics.one-row::-webkit-scrollbar{display:none}
   .tsub-sel{border:1px solid #e7dcd6;border-radius:12px;padding:8px 12px;font-size:13.5px;font-family:inherit;background:#fff;color:#444;max-width:100%}
   .tsub-n{font-size:12.5px;color:var(--sub);margin-left:4px}
   .trip-star-row{flex:1;display:flex;align-items:center;gap:2px}
@@ -1844,6 +1850,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     <section class="view" id="v-env">
       <div class="main-head"><div><h1 class="h1-back"><button type="button" class="head-back" onclick="envBack()" aria-label="뒤로" title="뒤로"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>환경구성</h1><p>게시판 · 교실 환경구성 사진을 모아봤어요</p></div></div>
       <div class="br-search"><span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="envSearch" type="search" name="nolimoa-env-search" readonly onfocus="this.removeAttribute('readonly')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="주제로 검색 (예: 여름)" oninput="renderEnv()"></div>
+      <div class="env-topics" id="envTopics"></div>
       <div class="env-grid" id="envGrid"></div>
     </section>
 
@@ -3029,6 +3036,7 @@ function snapScreen(){
   if(v==='browse'){ sn.filter=browseFilter; sn.extra=browseExtra.slice(); sn.trip=_tripSub; const bs=$('#brSearch'); sn.q=bs?bs.value:''; }
   if(v==='sub'){ sn.fa=_feedAuthor; sn.fan=_feedAuthorName; }
   if(v==='trip'){ sn.tcat=_tpCat; sn.tsub=_tpSub; const ts=$('#tripSearch'); sn.tq=ts?ts.value:''; }
+  if(v==='env'){ sn.et=_envTopic; const es=$('#envSearch'); sn.eq=es?es.value:''; }
   if(v==='post') sn.post=_currentPost;
   if(v==='profile') sn.prof=_profileTarget;
   return sn;
@@ -7677,9 +7685,23 @@ async function deleteCommPost(id){
 }
 
 /* ===== 환경구성 갤러리 (env 체크된 사진을 낱장으로 모아보기) ===== */
+let _envTopic='';   // 환경구성 모아보기에서 고른 놀이 주제 ('' = 전체)
 function openEnv(){
   const s=$('#envSearch'); if(s)s.value='';
+  _envTopic='';
   nav('env');
+}
+/* 놀이 주제 목록 (왼쪽 메뉴의 '놀이 주제'와 같은 목록) */
+function envTopicList(){
+  try{ const d=catDrawer[sideSection]||catDrawer.kinder; const g=(d.groups||[]).find(x=>x.g==='놀이 주제'); return g?g.items.filter(it=>!tripCatOf(it)):[]; }catch(e){ return []; }
+}
+function setEnvTopic(t){ _envTopic=(_envTopic===t)?'':t; renderEnv(); }   // 같은 주제를 다시 누르면 해제
+function renderEnvTopics(){
+  const box=$('#envTopics'); if(!box)return;
+  const list=envTopicList(); if(_envTopic && !list.includes(_envTopic)) _envTopic='';
+  box.innerHTML=list.length?[`<button type="button" class="tsub-chip${_envTopic?'':' on'}" onclick="setEnvTopic('')">전체</button>`]
+    .concat(list.map(it=>`<button type="button" class="tsub-chip${_envTopic===it?' on':''}" onclick="setEnvTopic('${it.replace(/'/g,"\\'")}')">${esc(it)}</button>`)).join(''):'';
+  const on=box.querySelector('.tsub-chip.on'); if(on && box.scrollWidth>box.clientWidth){ try{ box.scrollLeft=Math.max(0,on.offsetLeft-box.clientWidth/2+on.offsetWidth/2); }catch(e){} }
 }
 function envBack(){ navBack(); }
 function envTiles(){
@@ -7694,12 +7716,14 @@ function renderEnv(){
   const box=$('#envGrid'); if(!box)return; box.innerHTML='';
   const q=(($('#envSearch')&&$('#envSearch').value)||'').trim();
   let tiles=envTiles();
+  renderEnvTopics();
+  if(_envTopic) tiles=tiles.filter(t=>matchesFilter(t.post||{},_envTopic));
   if(q){ const qn=dePlay(q)||noSpace(q.toLowerCase());
     tiles=tiles.filter(t=>{ const p=t.post||{};
       const hay=dePlay([t.title, p.title||'', (p.categories||[]).join(' '), (p.tags||[]).join(' ')].join(' '));
       return hay.includes(qn); }); }
   if(!tiles.length){
-    box.innerHTML=`<div class="placeholder" style="grid-column:1/-1"><div class="big">🖼️</div>${q?'조건에 맞는 환경구성 사진이 없어요':'아직 환경구성으로 표시된 사진이 없어요.<br>글 쓸 때 사진 우측하단 ‘환경구성이면 체크’를 눌러보세요.'}</div>`;
+    box.innerHTML=`<div class="placeholder" style="grid-column:1/-1"><div class="big">🖼️</div>${(q||_envTopic)?'조건에 맞는 환경구성 사진이 없어요':'아직 환경구성으로 표시된 사진이 없어요.<br>글 쓸 때 사진 우측하단 ‘환경구성이면 체크’를 눌러보세요.'}</div>`;
     return;
   }
   tiles.forEach(t=>{
@@ -8168,7 +8192,7 @@ function go(v, rs){
   }
   if(v==='my')renderMyPage();
   if(v==='comm'){ renderCommunity(); loadCommunity().then(renderCommunity); }
-  if(v==='env')renderEnv();
+  if(v==='env'){ if(rs){ _envTopic=rs.et||''; const es=$('#envSearch'); if(es)es.value=rs.eq||''; } renderEnv(); }
   if(v==='files')renderFiles();
   if(v==='trip'){ if(rs){ _tpCat=rs.tcat||TRIP_CATS[0]; _tpSub=rs.tsub||''; const ts=$('#tripSearch'); if(ts)ts.value=rs.tq||''; } renderTrip(); }
   // 새로고침 시 복원할 수 있게 현재 페이지 기억 (상세/프로필처럼 대상이 필요한 화면은 제외)
