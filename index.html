@@ -6865,8 +6865,15 @@ function sameCat(a,b){ return canonCat(a)===canonCat(b); }
 function tripCatOf(label){ const c=canonCat(label); return TRIP_FORMS[c]?c:''; }
 /* 현장체험학습·찾아오는 현장체험학습 글: 둘러보기 메인(피드·인기·이슈)에는 안 나오고, 그 카테고리를 눌렀을 때만 보임 */
 function isTripPost(p){ return (p.categories||[]).some(c=>tripCatOf(c)) || (p.tags||[]).some(t=>tripCatOf(t)); }
+/* 한 글자라서 다른 낱말(동식물·선물·물감·물고기…)에 섞여 들어가는 카테고리:
+   글자가 들어 있다고 넣지 않고, 그 카테고리를 고른 글이거나 같은 해시태그를 단 글만 넣는다 */
+const EXACT_ONLY_CATS=['물'];
+function exactOnlyKey(label){ const k=dePlay(canonCat(String(label||'').replace(/^#/,''))); return EXACT_ONLY_CATS.some(x=>dePlay(x)===k)?k:''; }
 function matchesFilter(p,label){
   if(!label)return true;
+  const _xk=exactOnlyKey(label);
+  if(_xk){ const eq=v=>dePlay(canonCat(String(v||'').replace(/^#/,'')))===_xk;
+    return (p.categories||[]).some(eq) || (p.tags||[]).some(eq); }
   // '현장체험학습'과 '찾아오는 체험학습'은 서로 섞이지 않게 정확히 그 카테고리 글만
   const _tc=tripCatOf(label);
   if(_tc){ const n=x=>noSpace(canonCat(x));
