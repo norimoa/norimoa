@@ -1237,8 +1237,12 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .env-topics{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
   .env-topics:empty{display:none}
   .env-topics .tsub-chip{flex:0 0 auto;white-space:nowrap}
-  .env-topics.one-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-18px;margin-right:-18px;padding:2px 18px}
-  .env-topics.one-row::-webkit-scrollbar{display:none}
+  @media(max-width:640px){   /* 휴대폰: 한 줄로 두고 옆으로 밀어서 봄 (사진이 바로 보이게) */
+    .env-topics{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-left:-18px;margin-right:-18px;padding:2px 18px}
+    .env-topics::-webkit-scrollbar{display:none}
+  }
+  .env-order-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;margin:4px 0 0 8px;white-space:nowrap}
+  .env-order-btn svg{vertical-align:0}
   .tsub-sel{border:1px solid #e7dcd6;border-radius:12px;padding:8px 12px;font-size:13.5px;font-family:inherit;background:#fff;color:#444;max-width:100%}
   .tsub-n{font-size:12.5px;color:var(--sub);margin-left:4px}
   .trip-star-row{flex:1;display:flex;align-items:center;gap:2px}
@@ -1848,7 +1852,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 
     <!-- 환경구성 갤러리 -->
     <section class="view" id="v-env">
-      <div class="main-head"><div><h1 class="h1-back"><button type="button" class="head-back" onclick="envBack()" aria-label="뒤로" title="뒤로"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>환경구성</h1><p>게시판 · 교실 환경구성 사진을 모아봤어요</p></div></div>
+      <div class="main-head"><div><h1 class="h1-back"><button type="button" class="head-back" onclick="envBack()" aria-label="뒤로" title="뒤로"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>환경구성</h1><p>게시판 · 교실 환경구성 사진을 모아봤어요</p></div>
+        <button type="button" class="issue-mgr-btn env-order-btn" id="envOrderBtn" onclick="openEnvOrder()" style="display:none"></button></div>
       <div class="br-search"><span class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><input id="envSearch" type="search" name="nolimoa-env-search" readonly onfocus="this.removeAttribute('readonly')" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="주제로 검색 (예: 여름)" oninput="renderEnv()"></div>
       <div class="env-topics" id="envTopics"></div>
       <div class="env-grid" id="envGrid"></div>
@@ -2572,6 +2577,18 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     <div class="up-foot" style="display:flex;gap:10px">
       <button class="btn g" style="flex:0 0 auto;width:auto;padding:12px 16px" onclick="resetAboutPage()">처음 내용으로 되돌리기</button>
       <button style="flex:1 1 auto;width:auto" onclick="saveAboutPage()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ (관리자) 환경구성 모아보기 주제 순서 모달 ============ -->
+<div class="overlay" id="envOrderOverlay" onclick="if(event.target===this)close_('envOrderOverlay')">
+  <div class="modal" style="max-width:460px;max-height:90vh;display:flex;flex-direction:column">
+    <div class="modal-head"><b>환경구성 주제 순서</b><button class="x" onclick="close_('envOrderOverlay')">×</button></div>
+    <div class="up-body">
+      <p style="margin:0 0 12px;color:var(--sub);font-size:13px">화살표로 위·아래로 옮기면 바로 저장돼요. 맨 위 주제가 ‘전체’ 바로 다음에 보여요.</p>
+      <div id="envOrderList"></div>
+      <button type="button" class="fa-btn" id="envOrderReset" onclick="resetEnvTopicOrder()" style="margin-top:8px">기본 순서로 되돌리기</button>
     </div>
   </div>
 </div>
@@ -4016,7 +4033,7 @@ async function loadDbPosts(){
   // ② 나머지 부가 데이터(폴더·팔로잉·알림·공지·카테고리·행정자료실 등)는 병렬로
   await Promise.allSettled([
     loadUserData(), syncDraftsIn(), loadFollows(), loadNotifs(), loadNotices(),
-    issuesP, loadPopPick(), loadAboutPage(), loadSideBoxes(), loadCategories(), loadCaptions(), loadCommCats(), loadCommunity()
+    issuesP, loadPopPick(), loadAboutPage(), loadSideBoxes(), loadCategories(), loadEnvTopicOrder(), loadCaptions(), loadCommCats(), loadCommunity()
   ]);
   reconcileMyPosts();   // 예전 글 저자 표시가 현재 프로필과 다르면 자동 보정
   try{ syncAboutAdmin(); }catch(e){}
@@ -7691,13 +7708,60 @@ function openEnv(){
   _envTopic='';
   nav('env');
 }
-/* 놀이 주제 목록 (왼쪽 메뉴의 '놀이 주제'와 같은 목록) */
-function envTopicList(){
+/* 놀이 주제 목록 (왼쪽 메뉴의 '놀이 주제'와 같은 목록). 관리자가 순서를 정해 두었으면 그 순서대로 */
+function envTopicBase(){
   try{ const d=catDrawer[sideSection]||catDrawer.kinder; const g=(d.groups||[]).find(x=>x.g==='놀이 주제'); return g?g.items.filter(it=>!tripCatOf(it)):[]; }catch(e){ return []; }
+}
+window._envTopicOrder=[];   // 관리자가 정한 주제 순서 [이름, ...] (site_config 'env_topic_order')
+function envTopicList(){
+  const base=envTopicBase(), ord=window._envTopicOrder||[]; if(!ord.length) return base;
+  const pos=l=>{ const i=ord.indexOf(l); return i<0?1e6:i; };   // 순서에 없는 새 주제는 맨 뒤(원래 순서대로)
+  return base.map((x,i)=>({x,i})).sort((a,b)=>(pos(a.x)-pos(b.x))||(a.i-b.i)).map(o=>o.x);
+}
+async function loadEnvTopicOrder(){ if(!SB)return; try{ const {data}=await SB.from('site_config').select('value').eq('key','env_topic_order').maybeSingle(); const it=data&&data.value&&data.value.labels; window._envTopicOrder=Array.isArray(it)?it.filter(x=>typeof x==='string'):[]; if(curViewId()==='env') renderEnvTopics(); }catch(e){} }
+async function saveEnvTopicOrder(labels){
+  window._envTopicOrder=labels;
+  if(!SB) return;
+  const {error}=await SB.from('site_config').upsert({key:'env_topic_order', value:{labels}, updated_at:new Date().toISOString()},{onConflict:'key'});
+  if(error) throw error;
+}
+function canOrderEnvTopics(){ return isAdmin() || !SB; }   // 관리자(실서비스) 또는 데모 미리보기
+function openEnvOrder(){ if(!canOrderEnvTopics())return; renderEnvOrder(); open_('envOrderOverlay'); }
+function renderEnvOrder(){
+  const box=$('#envOrderList'); if(!box)return; box.innerHTML='';
+  const UP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>';
+  const DN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const list=envTopicList();
+  list.forEach((it,i)=>{
+    const r=document.createElement('div'); r.className='imgr-ord';
+    r.innerHTML=`<span class="no">${i+1}</span><span class="lb">${esc(it)}</span>`+
+      `<button class="imgr-mv" data-d="-1" aria-label="위로" title="위로"${i===0?' disabled':''}>${UP}</button>`+
+      `<button class="imgr-mv" data-d="1" aria-label="아래로" title="아래로"${i===list.length-1?' disabled':''}>${DN}</button>`;
+    r.querySelectorAll('.imgr-mv').forEach(b=>b.onclick=()=>moveEnvTopic(i, +b.dataset.d));
+    box.appendChild(r);
+  });
+  const rs=$('#envOrderReset'); if(rs) rs.style.display=(window._envTopicOrder||[]).length?'':'none';
+}
+async function moveEnvTopic(i, d){
+  if(!canOrderEnvTopics()) return;
+  const labels=envTopicList(), j=i+d; if(j<0||j>=labels.length) return;
+  [labels[i],labels[j]]=[labels[j],labels[i]];
+  const prev=(window._envTopicOrder||[]).slice(), redraw=()=>{ renderEnvTopics(); renderEnvOrder(); };
+  window._envTopicOrder=labels; redraw();   // 화면은 바로 바꾸고
+  try{ await saveEnvTopicOrder(labels); }   // 저장은 뒤에서
+  catch(e){ window._envTopicOrder=prev; redraw(); toast('순서 저장 실패: '+(e.message||e)); }
+}
+async function resetEnvTopicOrder(){
+  if(!canOrderEnvTopics()) return;
+  const prev=(window._envTopicOrder||[]).slice(), redraw=()=>{ renderEnvTopics(); renderEnvOrder(); };
+  window._envTopicOrder=[]; redraw();
+  try{ await saveEnvTopicOrder([]); toast('기본 순서로 되돌렸어요'); }
+  catch(e){ window._envTopicOrder=prev; redraw(); toast('순서 저장 실패: '+(e.message||e)); }
 }
 function setEnvTopic(t){ _envTopic=(_envTopic===t)?'':t; renderEnv(); }   // 같은 주제를 다시 누르면 해제
 function renderEnvTopics(){
   const box=$('#envTopics'); if(!box)return;
+  const ob=$('#envOrderBtn'); if(ob){ const can=canOrderEnvTopics(); ob.style.display=can?'':'none'; if(can && !ob.firstChild) ob.innerHTML=ICO_REORDER+' 주제 순서'; }
   const list=envTopicList(); if(_envTopic && !list.includes(_envTopic)) _envTopic='';
   box.innerHTML=list.length?[`<button type="button" class="tsub-chip${_envTopic?'':' on'}" onclick="setEnvTopic('')">전체</button>`]
     .concat(list.map(it=>`<button type="button" class="tsub-chip${_envTopic===it?' on':''}" onclick="setEnvTopic('${it.replace(/'/g,"\\'")}')">${esc(it)}</button>`)).join(''):'';
