@@ -165,6 +165,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .mb-row .mb-card{flex:0 0 min(76%,320px);min-width:0;scroll-snap-align:start;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:12px;box-sizing:border-box}
   .mb-row .mb-card h4{font-size:13.5px;margin:0 0 9px;display:flex;align-items:center;gap:7px}
   .mb-row .mb-card .sb-photo{aspect-ratio:16/10}
+  .mb-row .mb-teach .rank{padding:4px 0;font-size:13px;cursor:pointer}   /* 5명이 들어가도 옆 카드와 높이가 같게 */
+  .mb-row .mb-teach .rank .tr-av{width:24px;height:24px;font-size:12px}
+  .mb-row .mb-teach .rank .t{min-width:0}
   /* 카드 줄 아래 가로 스크롤 막대: 옆으로 넘길 수 있다는 표시 (넘기는 만큼 따라 움직임) */
   .mb-bar{position:relative;height:6px;border-radius:6px;background:rgba(227,216,209,.3);margin:2px 0 0;overflow:hidden;pointer-events:none}
   .mb-bar i{position:absolute;top:0;bottom:0;left:0;width:40%;border-radius:6px;background:#e3d8d1;will-change:transform}
@@ -1623,8 +1626,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     .mb-sec{display:block}
     .mb-sec.empty{display:none}
     .side{display:none}
-    .right{display:none}
-    body.nav-browse .right{display:flex;margin-top:22px}   /* 모바일: 둘러보기 화면 아래쪽에 '인기' 섹션 보이게 */
+    .right{display:none}   /* 모바일: '이 달의 인기 선생님'은 위쪽 카드 줄(체험학습 모아보기 오른쪽)에서 보여줌 */
     .right .me-panel{display:none}                          /* 프로필 패널은 모바일에선 숨김(마이페이지와 중복) */
     .browse-grid{columns:2}
   }
@@ -6504,6 +6506,8 @@ function renderSideBoxes(){
   const row=$('#mbRow'), sec=$('#mbRowSec');                                                                              // 모바일: 인기놀이 아래 카드 줄
   if(row&&sec){ const keep=row.scrollLeft; row.innerHTML='';
     boxes.forEach(([k,q,fn,has])=>{ if(!(has||admin)) return; const c=document.createElement('div'); c.className='mb-card sb mb-'+k; fn(c,true); row.appendChild(c); });
+    { const tp=$('#topTeachersPanel');   // 맨 오른쪽(체험학습 다음): 이 달의 인기 선생님
+      if(tp && tp.innerHTML.trim()){ const c=document.createElement('div'); c.className='mb-card mb-teach'; c.innerHTML=tp.innerHTML; row.appendChild(c); } }
     sec.classList.toggle('empty', !row.children.length); row.scrollLeft=keep;
     if(!row._barOn){ row._barOn=true; row.addEventListener('scroll',mbBarSync,{passive:true}); window.addEventListener('resize',mbBarSync); if(window.ResizeObserver) new ResizeObserver(mbBarSync).observe(row); }   // 다른 화면에 있다가 돌아와도(폭 0 → 보임) 다시 맞춤
     mbBarSync(); requestAnimationFrame(mbBarSync); }
