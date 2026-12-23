@@ -661,13 +661,13 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .reply .rb p{font-size:12.5px;margin-top:2px;line-height:1.5}
   .reply .rb .reply-btn{margin-top:0;padding-top:2px}
   .mention{color:var(--coral-tx);font-weight:700;margin-right:2px}
-  .reply-input{display:flex;gap:8px;margin-top:6px}
-  .reply-input input{flex:1;border:1px solid #e7dcd6;border-radius:16px;padding:8px 12px;font-size:12.5px;background:#fafafb;font-family:inherit}
+  .reply-input{display:flex;gap:8px;margin-top:6px;align-items:flex-end}
+  .reply-input textarea{flex:1;border:1px solid #e7dcd6;border-radius:16px;padding:8px 12px;font-size:12.5px;line-height:1.4;background:#fafafb;font-family:inherit;color:inherit;resize:none;overflow-y:hidden;display:block;word-break:break-all;overflow-wrap:anywhere}
   .reply-input button{border:none;background:var(--coral);color:#fff;border-radius:14px;padding:8px 12px;font-size:12px;font-weight:700}
   /* 좁은 화면: 입력칸이 줄어들고 '등록' 버튼은 한 줄 그대로 (글자가 '등/록'으로 꺾이거나 카드 밖으로 안 나가게) */
   .cmt-row .cb{flex:1 1 auto;min-width:0}
   .reply-input{min-width:0}
-  .reply-input input{min-width:0;width:100%}
+  .reply-input textarea{min-width:0;width:100%}
   .reply-input button{flex:0 0 auto;white-space:nowrap}
 
   /* ---------- 오늘의 이슈 ---------- */
@@ -1599,9 +1599,11 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .cmt-head .pa-btn.stat svg{width:20px;height:20px;display:block}
   .cmt-head .pa-btn.save.on{color:var(--coral-tx)}
   .cmt-head .pa-btn.save svg{width:19px;height:19px;display:block}
-  .cmt-input{display:flex;gap:10px;align-items:center;margin-top:14px}
+  .cmt-input{display:flex;gap:10px;align-items:flex-end;margin-top:14px}   /* 칸이 여러 줄로 늘어나면 프로필·등록 버튼은 아래쪽에 맞춤 */
+  .cmt-input .av.sm{margin-bottom:3px}
+  .cmt-input button{margin-bottom:1px}
   .cmt-input .av.sm{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 auto}
-  .cmt-input input{flex:1;min-width:0;border:1px solid #e7dcd6;border-radius:20px;padding:11px 15px;font-size:13.5px;background:#fafafb;font-family:inherit}
+  .cmt-input textarea{flex:1;min-width:0;border:1px solid #e7dcd6;border-radius:20px;padding:10px 15px;font-size:13.5px;line-height:1.4;background:#fafafb;font-family:inherit;color:inherit;resize:none;overflow-y:hidden;display:block;word-break:break-all;overflow-wrap:anywhere}
   .cmt-input button{border:none;background:var(--coral);color:#fff;border-radius:18px;padding:11px 16px;font-weight:700;font-size:13px;white-space:nowrap;flex:0 0 auto}
   .rel-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
   .rel-card{border:1px solid #eee;background:#fff;border-radius:12px;padding:16px 10px;text-align:center;cursor:pointer;box-shadow:var(--shadow)}
@@ -4697,7 +4699,7 @@ function renderPostPage(p){
     <div class="pd-sec cmt-sec">
       <div id="cmtList"></div>
       <div class="cmt-input"><div class="av sm" style="${avStyle(myAv())}">${avInner(myAv())}</div>
-        <input id="cmtInput" type="text" name="nolimoa-comment-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="댓글 달기…" onkeydown="if(event.key==='Enter')addComment()"><button onclick="addComment()">등록</button></div>
+        <textarea id="cmtInput" rows="1" name="nolimoa-comment-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" readonly onfocus="this.removeAttribute('readonly')" placeholder="댓글 달기…" onkeydown="cmtKey(event,()=>addComment())" oninput="cmtTyped(this,event,()=>addComment())"></textarea><button onclick="addComment()">등록</button></div>
     </div>
     <div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><rect x="3" y="13" width="7" height="7" rx="1.5"/><rect x="14" y="13" width="7" height="7" rx="1.5"/><rect x="8.5" y="3.5" width="7" height="7" rx="1.5"/></svg>${a?a.name:'글쓴이'}의 관련 놀이</h4><div class="rel-grid" id="authorRel"></div></div>
     <div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 12l10 5 10-5"/><path d="M2 17l10 5 10-5"/></svg>다른 선생님들의 관련 글</h4><div class="rel-grid" id="otherRel"></div></div>`;
@@ -5686,7 +5688,7 @@ function renderComments(p){
         ${canDelComment(c)?`<button class="cmt-del" onclick="delComment(${ci})" title="댓글 삭제">${ICO.trash} 삭제</button>`:''}
         <div class="replies">${replies}</div>
         <div class="reply-input" id="ri${ci}" style="display:none">
-          <input type="text" name="nolimoa-reply-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="답글 달기…" onkeydown="if(event.key==='Enter')addReply(${ci})"><button onclick="addReply(${ci})">등록</button></div>
+          <textarea rows="1" name="nolimoa-reply-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" readonly onfocus="this.removeAttribute('readonly')" placeholder="답글 달기…" onkeydown="cmtKey(event,()=>addReply(${ci}))" oninput="cmtTyped(this,event,()=>addReply(${ci}))"></textarea><button onclick="addReply(${ci})">등록</button></div>
       </div>`;
     box.appendChild(el);
   });
@@ -5746,21 +5748,42 @@ async function delReply(ci,ri){
 function toggleReply(ci){const el=$('#ri'+ci);if(!el)return;
   const opening=el.style.display==='none'; el.style.display=opening?'flex':'none';
   el.dataset.to=''; el.dataset.toName='';
-  const inp=el.querySelector('input'); if(inp){ inp.placeholder='답글 달기…'; if(opening){ inp.removeAttribute('readonly'); inp.focus(); } } }
+  const inp=el.querySelector('textarea'); if(inp){ inp.placeholder='답글 달기…'; if(opening){ inp.removeAttribute('readonly'); cmtGrow(inp); inp.focus(); } } }
+/* 댓글·답글 입력칸: 글이 칸보다 길어지면 옆으로 밀리지 않고 줄이 바뀌며 칸이 아래로 늘어남 (최대 CMT_MAX_LINES줄, 더 길면 칸 안에서 위아래로 넘겨 봄) */
+const CMT_MAX_LINES=3;
+function cmtGrow(el){
+  if(!el) return;
+  const cs=getComputedStyle(el), lh=parseFloat(cs.lineHeight)||19, pad=(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0), bd=(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+  el.style.height='auto';
+  const need=el.scrollHeight+bd, max=Math.round(lh*CMT_MAX_LINES+pad+bd);
+  el.style.height=Math.min(need,max)+'px';
+  el.style.overflowY=need>max+1?'auto':'hidden';
+}
+/* Enter = 등록 (예전 한 줄 칸과 같음). 칸 안에 줄바꿈 글자는 넣지 않음 */
+function cmtKey(e,send){ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } }
+function cmtTyped(el,e,send){
+  if(el.value.indexOf('\n')>=0){   // 휴대폰 자판의 줄바꿈(전송) 키, 여러 줄 붙여넣기
+    const brk=!!e && e.inputType==='insertLineBreak';
+    el.value=el.value.replace(/\s*\n+\s*/g, brk?'':' ');
+    if(brk){ cmtGrow(el); send(); return; }
+  }
+  cmtGrow(el);
+}
 /* 답글에 답글: 같은 댓글 아래에 달고, 입력칸에 '@닉네임'을 미리 넣어 누구에게 답하는지 보이게 */
 function replyToReply(ci,ri){
   const p=_currentPost; const c=p&&p.comments&&p.comments[ci]; const rp=c&&(c.replies||[])[ri]; if(!rp)return;
   const el=$('#ri'+ci); if(!el)return; el.style.display='flex';
   el.dataset.to=rp.userId||''; el.dataset.toName=rp.name||'';
-  const inp=el.querySelector('input'); if(!inp)return;
+  const inp=el.querySelector('textarea'); if(!inp)return;
   inp.removeAttribute('readonly');
   const tag='@'+(rp.name||'')+' ';
   if(!inp.value.startsWith(tag)) inp.value=tag+inp.value.replace(/^@\S+\s*/,'');
   inp.placeholder=`${rp.name||''}님에게 답글…`;
+  cmtGrow(inp);
   inp.focus(); try{ inp.setSelectionRange(inp.value.length,inp.value.length); }catch(e){}
 }
 async function addReply(ci){
-  const el=$('#ri'+ci);if(!el)return;const inp=el.querySelector('input');const v=inp.value.trim();if(!v||!_currentPost)return;
+  const el=$('#ri'+ci);if(!el)return;const inp=el.querySelector('textarea');const v=inp.value.trim();if(!v||!_currentPost)return;
   const p=_currentPost, c=p.comments[ci];
   const to=(el.dataset.to && v.startsWith('@'+(el.dataset.toName||'')))?el.dataset.to:'';   // '@닉네임'을 지웠으면 댓글 쓴 사람에게만
   if(SB){
@@ -5780,7 +5803,7 @@ async function addComment(){
   const v=inp.value.trim(); const p=_currentPost;
   if(SB){
     if(!authUser){toast('로그인 후 댓글을 남길 수 있어요');return;}
-    inp.value='';
+    inp.value=''; cmtGrow(inp);
     try{ await SB.from('comments').insert({post_id:p.id,user_id:authUser.id,text:v,author_name:profile.nick,author_icon:profile.icon||'',author_avatar:profile.photo||''});
       createNotif(p.user_id,'comment',p.id,v); }catch(e){}
     p.cmt=(p.cmt||0)+1;
@@ -5788,7 +5811,7 @@ async function addComment(){
   }
   p.comments=p.comments||[];
   p.comments.push({mine:true,photo:profile.photo||'',icon:profile.icon||'',init:(profile.nick||'나')[0],name:profile.nick,color:'#5b8def',when:'방금',text:v,replies:[]});
-  inp.value='';renderComments(p);notifyAuthor(p,'comment',v);
+  inp.value='';cmtGrow(inp);renderComments(p);notifyAuthor(p,'comment',v);
 }
 function openPhotos(p,idx){_openDetail(p,idx||0);}
 
