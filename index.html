@@ -66,6 +66,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .side-cat-items button{border:1px solid #ececf1;background:#fff;color:#5a5a62;border-radius:14px;
     padding:5px 10px;font-size:12px;font-weight:500;line-height:1}
   .side-cat-items button:hover{background:var(--coral);color:#fff;border-color:var(--coral)}
+  .side-cat-items button.on-browse{background:var(--coral);color:#fff;border-color:var(--coral);font-weight:700}
 
   /* ---------- main ---------- */
   .main-head{display:flex;align-items:flex-start;justify-content:space-between;margin:2px 2px 14px}
@@ -4620,7 +4621,7 @@ function openPost(p, _restore){
     else { ensureFullPost(p).then(()=>{ if(_currentPost===p){ renderPostPage(p); loadCmt(); } }); }   // 전체 사진 도착하면 다시 그림
   }
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
-  $('#v-post').classList.add('on'); relocateTopbar('post'); window.scrollTo(0,0);
+  $('#v-post').classList.add('on'); relocateTopbar('post'); window.scrollTo(0,0); syncBrowseSide();
   if(!_restore) requestAnimationFrame(()=>{ if(_currentPost===p && curViewId()==='post') window.scrollTo(0,0); });   // 새로 연 글은 항상 맨 위에서 시작
   document.body.classList.remove('nav-browse');
   // 주소창에 이 글의 링크 표시 (실제 저장된 글만) — replaceState라 뒤로가기 기록에는 영향 없음
@@ -6497,9 +6498,12 @@ function sbTripSub(p){ const v=tripValsOf(p)||{}; const cat=(p.categories||[]).c
   return {cat, text:[String(v['지역']||'').trim(), cat==='현장체험학습'?'현장체험학습':'찾아오는 체험학습'].filter(Boolean).join(' · ')}; }
 /* 둘러보기에서 해시태그·카테고리·검색으로 좁혀 보는 중이면, 그 결과 글들에서 고른 환경구성 사진·상품 (인기 많은 글 먼저).
    좁혀 보는 중이 아니면 null → 평소 박스(오늘의 추천 등)를 그대로 보여 줌 */
+function sbRelOn(){ return curViewId()==='browse' && !!(browseLabels().length || (($('#brSearch')||{}).value||'').trim()); }
+/* 화면이 바뀌었을 때(글 보기·다른 탭·뒤로 가기): 오른쪽 줄 박스와 왼쪽 카테고리 표시를 지금 화면에 맞춤 */
+function syncBrowseSide(){ try{ if(!!window._mbRel!==sbRelOn()) renderSideBoxes(); }catch(e){} try{ syncSideCatSel(); }catch(e){} }
 function sbRelated(){
   const labels=browseLabels(), q=(($('#brSearch')||{}).value||'').trim();
-  if(!labels.length && !q) return null;
+  if(!sbRelOn()) return null;
   const list=(window._browse||[]).filter(canSeePost);
   const env=[], seenP=new Set(); let prod=null;
   list.forEach(p=>{ imagesOf(p).forEach((im,ii)=>{ if(!im||!im.img) return;
@@ -6551,9 +6555,14 @@ function renderSideBoxes(){
     el.querySelector('.sb-photo img').src=cv?cv.img:''; el.querySelector('.sb-photo').onclick=()=>openPost(ct.p); el.querySelector('.sb-go').onclick=()=>openTrip(sub.cat); };
   // 순서: 환경구성 → 추천 상품 → 체험학습. 보여 줄 것이 없는 박스는 방문자에게 숨김(관리자에게는 안내 문구)
   const boxes=[['env','#sbEnv',fillEnv,ce0.list.length>0],['prod','#sbProd',fillProd,!!cp0],['trip','#sbTrip',fillTrip,!!ct]];
-  boxes.forEach(([k,q,fn,has])=>{ const el=$(q); if(!el) return; el.style.display=(has||admin)?'':'none'; fn(el,false); });   // 웹: 오른쪽 줄
+  window._mbRel=sbRelOn();
+  const rel=sbRelated();   // 해시태그·카테고리·검색으로 좁혀 보는 중이면 그 결과와 관련된 환경구성·상품만 (체험학습·이 달의 선생님은 빼기)
+  { const tp=$('#topTeachersPanel'); if(tp) tp.style.display=rel?'none':''; }
+  boxes.forEach(([k,q,fn,has])=>{ const el=$(q); if(!el) return;                                                          // 웹: 오른쪽 줄
+    if(rel){ const arg=k==='env'?(rel.env.list.length?rel.env:null):k==='prod'?rel.prod:null; el.style.display=arg?'':'none'; if(arg) fn(el,false,arg); return; }
+    el.style.display=(has||admin)?'':'none'; fn(el,false); });
   const row=$('#mbRow'), sec=$('#mbRowSec');                                                                              // 모바일: 인기놀이 아래 카드 줄
-  if(row&&sec){ const rel=sbRelated(); const keep=(!!rel)===(!!row._rel)?row.scrollLeft:0; row._rel=!!rel; window._mbRel=!!rel; row.innerHTML='';
+  if(row&&sec){ const keep=(!!rel)===(!!row._rel)?row.scrollLeft:0; row._rel=!!rel; row.innerHTML='';
     const card=(k,fn,arg)=>{ const c=document.createElement('div'); c.className='mb-card sb mb-'+k; fn(c,true,arg); row.appendChild(c); };
     if(rel){   // 해시태그·카테고리·검색으로 좁혀 보는 중: 그 결과와 관련된 환경구성·상품만 (없으면 그 박스는 안 보임). 체험학습·인기 선생님은 빼기
       if(rel.env.list.length) card('env',fillEnv,rel.env);
@@ -7088,6 +7097,7 @@ function renderBrowseFeed(keep){
   if(browseFilter||browseExtra.length||q){ list=list.slice().sort((a,b)=>popScore(b)-popScore(a)); }
   window._browse=list;
   if(browseLabels().length||q||window._mbRel){ try{ renderSideBoxes(); }catch(e){} }   // 위쪽 카드 줄: 좁혀 보는 중엔 관련 환경구성·상품만, 풀면 평소대로
+  try{ syncSideCatSel(); }catch(e){}
   const fb=$('#brFilterBar');
   fb.innerHTML=_labels.length?_labels.map(l=>`<div class="filter-chip">#${esc(noSpace(l))} <span onclick="removeBrowseFilter('${String(l).replace(/'/g,"\\'")}')">✕</span></div>`).join('')+(_tcat?tripSubBarHTML(_tcat,list.length):''):'';
   // 검색·필터가 켜져 있으면 추천 섹션을 숨겨 결과가 맨 위에 오게 한다
@@ -8006,10 +8016,16 @@ function renderSideCats(){
   box.innerHTML=d.groups.map((grp,gi)=>
     `<div class="side-cat-group"><div class="scg-label">${groupIco(grp)} ${grp.g}</div>`+
     `<div class="side-cat-items">`+
-    grp.items.filter(it=>!tripCatOf(it)).map(it=>`<button class="${hiCat(it).trim()}" onclick="filterByLabel('${it.replace(/'/g,"\\'")}')">${it}</button>`).join('')+
+    grp.items.filter(it=>!tripCatOf(it)).map(it=>`<button class="${hiCat(it).trim()}" onclick="toggleBrowseCategory('${it.replace(/'/g,"\\'")}')">${it}</button>`).join('')+
     `</div></div>`+
     (gi===0?`<button type="button" class="side-env-btn" onclick="openEnv()"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-5px;margin-right:5px"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><circle cx="7" cy="6.5" r=".6" fill="currentColor"/><circle cx="10" cy="6.5" r=".6" fill="currentColor"/><rect x="6" y="12" width="5" height="5" rx="1"/><path d="M14 12h4M14 15h4"/></svg>환경구성 모아보기</button><button type="button" class="side-env-btn side-files-btn" onclick="openTrip()"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-5px;margin-right:5px"><rect x="4" y="3" width="16" height="14" rx="3"/><path d="M4 11h16M8 21v-2M16 21v-2M4 17v2h16v-2"/></svg>체험학습 모아보기</button><button type="button" class="side-env-btn side-files-btn" onclick="openFiles()"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-5px;margin-right:5px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>자료 모아보기</button>`:'')  // '놀이 주제'와 '놀이 유형' 사이
   ).join('');
+  try{ syncSideCatSel(); }catch(e){}
+}
+/* 웹 왼쪽 카테고리: 지금 고른 조건을 색으로 표시 (둘러보기 화면에서만) */
+function syncSideCatSel(){
+  const on=curViewId()==='browse'?browseLabels():[];
+  document.querySelectorAll('#sideCats .side-cat-items button').forEach(b=>b.classList.toggle('on-browse', on.includes(b.textContent)));
 }
 /* 선생님 프로필 모달 */
 /* 프로필 헤더 스탯: 본인은 마이페이지와 동일한 팔로워/팔로잉, 남은 0 */
@@ -8043,7 +8059,7 @@ function showProfileView(p){
   renderAuthorInto(p, $('#profHead'), $('#profBody'), true);
   const pm=$('#profMini'); if(pm)pm.textContent=((p.author&&p.author.name)||'프로필');
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
-  $('#v-profile').classList.add('on'); relocateTopbar('profile');
+  $('#v-profile').classList.add('on'); relocateTopbar('profile'); syncBrowseSide();
   document.body.classList.remove('nav-browse');
 }
 function profileBack(){ navBack(); }
@@ -8397,6 +8413,7 @@ function go(v, rs){
   if(v==='env'){ if(rs){ _envTopic=rs.et||''; const es=$('#envSearch'); if(es)es.value=rs.eq||''; } renderEnv(); }
   if(v==='files')renderFiles();
   if(v==='trip'){ if(rs){ _tpCat=rs.tcat||TRIP_CATS[0]; _tpSub=rs.tsub||''; const ts=$('#tripSearch'); if(ts)ts.value=rs.tq||''; } renderTrip(); }
+  syncBrowseSide();
   // 새로고침 시 복원할 수 있게 현재 페이지 기억 (상세/프로필처럼 대상이 필요한 화면은 제외)
   try{ if(['browse','sub','my','comm','env','files','about','privacy','terms'].includes(v)) localStorage.setItem('nolimoa_view', v); }catch(e){}
 }
