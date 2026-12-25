@@ -6558,7 +6558,24 @@ function sbEnvTiles(){   // 환경구성으로 표시된 사진 (인기 글 순)
 function sbTripPosts(){ return allPosts().filter(canSeePost).filter(isTripPost).filter(p=>imagesOf(p).some(x=>x&&x.img)).sort((a,b)=>popScore(b)-popScore(a)); }
 function sbCurProd(){ const all=sbProducts(); if(!all.length) return null; const pk=(window._sideBoxes||{}).prod;
   if(pk&&pk.key){ const m=all.find(x=>x.key===pk.key); if(m) return Object.assign({picked:true},m); }
-  return all[sbDay()%all.length]; }
+  return sbAutoProd(all); }
+/* 오늘의 추천 상품(자동): 하루에 한 번만 바뀜.
+   예전에는 '상품 목록에서 오늘 번호째'를 골라서, 누가 구매 링크를 하나만 추가·삭제해도 목록이 밀려 하루 중에도 상품이 바뀌었음.
+   → 날짜와 상품으로 정해지는 고정 순위의 1등을 고르고(목록이 늘거나 줄어도 그대로), 한 번 정해지면 그날은 이 기기에 기억해 그대로 둠.
+   나만 보기 글의 상품은 자동 추천에서 제외(사람마다 다르게 보이지 않게). 어제 나온 상품은 되도록 피함 */
+function sbHash(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+function sbDayWinner(list,day){ let best=null, bh=0; list.forEach(x=>{ const h=sbHash(day+'|'+x.key); if(!best||h<bh||(h===bh&&x.key<best.key)){ best=x; bh=h; } }); return best; }
+function sbAutoProd(all){
+  const pub=all.filter(x=>!(x.p&&x.p.priv)), list=pub.length?pub:all; if(!list.length) return null;
+  const day=sbDay(); let mem=null; try{ mem=JSON.parse(localStorage.getItem('nolimoa_prod_day')||'null'); }catch(e){}
+  if(mem && mem.day===day){ const m=list.find(x=>x.key===mem.key); if(m) return m; }   // 오늘 이미 정해진 상품 그대로
+  const avoid=new Set();
+  if(list.length>1){ if(mem && mem.key && mem.day<day) avoid.add(mem.key); const y=sbDayWinner(list,day-1); if(y) avoid.add(y.key); }
+  let pool=list.filter(x=>!avoid.has(x.key)); if(!pool.length) pool=list;
+  const pick=sbDayWinner(pool,day);
+  if(pick && !_postsLoading){ try{ localStorage.setItem('nolimoa_prod_day', JSON.stringify({day, key:pick.key})); }catch(e){} }   // 글을 다 불러온 뒤에만 기억
+  return pick;
+}
 function sbCurEnv(){ const all=sbEnvTiles(); if(!all.length) return {list:[],total:0,picked:0};
   const picks=((window._sideBoxes||{}).env||[]).map(k=>all.find(t=>String(t.pid)===String(k.pid)&&t.ii===k.ii)).filter(Boolean).slice(0,4);
   const used=new Set(picks.map(t=>t.pid+':'+t.ii)), usedPost=new Set(picks.map(t=>String(t.pid)));
