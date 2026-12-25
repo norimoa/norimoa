@@ -633,6 +633,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .notif-row .nb small{color:var(--sub);font-size:11.5px}
   .notif-row .nt-ic{flex:0 0 auto;display:grid;place-items:center;width:20px;height:20px;margin-top:2px;color:#4a4543}
   .notif-row .nt-ic svg{width:18px;height:18px;display:block}
+  .notif-row .nt-ic.k-like{color:#e0607e}      /* 좋아요: 분홍 */
+  .notif-row .nt-ic.k-comment{color:#4f8fe0}   /* 댓글: 파랑 */
+  .notif-row .nt-ic.k-follow{color:#35a888}    /* 팔로우: 초록 */
   .modal.push-ask{max-width:330px;padding:26px 22px 18px;text-align:center}
   .push-ask-ic{width:54px;height:54px;border-radius:50%;background:#f8ebe8;color:#86736b;display:grid;place-items:center;margin:0 auto 14px}
   .push-ask b{display:block;font-size:16.5px;color:#3d3430}
@@ -5424,7 +5427,7 @@ function renderNotifList(){
       :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>';
     const el=document.createElement('div');el.className='notif-row'+(n.read?'':' unread');
     el.innerHTML=`<div class="av" style="${avStyle(n)}">${avInner(n)}</div>
-      <div class="nb"><p><b class="nt-name">${esc(n.name)}</b>${txt}</p><small>${n.when}</small></div><span class="nt-ic">${ic}</span>`;
+      <div class="nb"><p><b class="nt-name">${esc(n.name)}</b>${txt}</p><small>${n.when}</small></div><span class="nt-ic k-${n.kind==='like'?'like':n.kind==='comment'?'comment':'follow'}">${ic}</span>`;
     if(post)el.onclick=()=>{close_('notifOverlay');openPost(post, false, /comment|reply/.test(n.kind||'')?{actorId:n.actorId,text:n.text}:null);};   // 댓글 알림은 그 글의 댓글 자리로
     // 프로필 사진이나 이름을 누르면 그 사람 프로필로 (그 밖의 자리를 누르면 지금처럼 해당 글로)
     if(n.actorId){
