@@ -4174,10 +4174,26 @@ async function loadEngagement(){
   const like={}, mine=new Set(), cmt={}, view={}, sv={}, dl={};
   // 5개 집계 쿼리를 '동시에' 받아온다 (예전엔 하나씩 순서대로 기다려서 느렸음)
   // when=true면 '언제 눌렀는지(created_at)'도 같이 받아 최근 7일 인기 계산에 씀. 그 칸이 없는 표면 날짜 없이 다시 받아서 총합은 그대로 유지
-  const q=async(t,cols,when)=>{ try{
-      let r=await SB.from(t).select(when?cols+',created_at':cols);
-      if(r.error && when) r=await SB.from(t).select(cols);
-      return r.data||[]; }catch(e){ return []; } };
+  // 서버는 한 번에 1000줄까지만 보내 주므로, 끝까지 나눠서 전부 받는다.
+  // (예전엔 첫 1000줄만 받아서, 기록이 1000줄을 넘으면 최근 글의 조회수·좋아요·댓글 수가 0으로 보였음)
+  const q=async(t,cols,when)=>{ const out=[], PG=1000, MAXP=100; try{
+      let useWhen=!!when; const k0=cols.split(',')[0];
+      const page=(i,cnt)=>{ let b=SB.from(t).select(useWhen?cols+',created_at':cols, cnt?{count:'exact'}:undefined);
+        if(useWhen) b=b.order('created_at',{ascending:true});
+        return b.order(k0,{ascending:true}).range(i*PG,i*PG+PG-1); };   // 순서를 고정해야 나눠 받을 때 빠지거나 겹치지 않음
+      let r=await page(0,true);
+      if(r.error && useWhen){ useWhen=false; r=await page(0,true); }
+      if(r.error || !r.data) return out;
+      out.push(...r.data);
+      if(r.data.length<PG) return out;
+      const total=(typeof r.count==='number')?r.count:null;
+      if(total!=null){   // 전체 줄 수를 알면 나머지를 한꺼번에(동시에) 받음
+        const n=Math.min(MAXP, Math.ceil(total/PG)), rest=await Promise.all(Array.from({length:Math.max(0,n-1)},(_,k)=>page(k+1)));
+        rest.forEach(x=>{ if(!x.error && x.data) out.push(...x.data); });
+      } else {           // 모르면 다 받을 때까지 차례로
+        for(let i=1;i<MAXP;i++){ const x=await page(i); if(x.error || !x.data) break; out.push(...x.data); if(x.data.length<PG) break; }
+      }
+    }catch(e){} return out; };
   // 최근 반응(이번 달 1일 또는 7일 전 중 더 이른 날부터)만 날짜로 걸러 따로 받는다 — '이번 주 인기'·'이 달의 인기 선생님' 계산용.
   // 전체를 받아 날짜로 거르면 표가 커졌을 때(한 번에 1000줄 제한) 최근 반응이 잘려서 빠지기 때문
   const monthStart=new Date(); monthStart.setDate(1); monthStart.setHours(0,0,0,0);
