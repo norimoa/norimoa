@@ -31,7 +31,10 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/';
+  let url = (e.notification.data && e.notification.data.url) || '/';
+  // 댓글 알림이면 그 글의 댓글 자리로 바로 가도록 댓글 번호를 주소에 덧붙임
+  const cm = /^comment-(.+)$/.exec(e.notification.tag || '');
+  if (cm && /play=/.test(url) && !/[&?]cmt=/.test(url)) url += '&cmt=' + encodeURIComponent(cm[1]);
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => { try { return new URL(x.url).origin === self.location.origin; } catch (_) { return false; } });
     if (!c) return self.clients.openWindow(url);

@@ -1581,6 +1581,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   @media(min-width:981px){ .pf-photo{width:100%;max-width:560px;margin-left:auto;margin-right:auto;cursor:zoom-in} .pf-photo img{width:100%;height:auto;max-height:none} }
   /* 모바일도 웹과 동일하게: 사진 → 설명 → 사진 → 설명 세로로 쭉 (스크롤로 내려봄) */
   .cmt-row{display:flex;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}
+  /* 알림에서 눌러 들어온 댓글: 잠깐 연하게 표시 */
+  @keyframes cmtHit{0%,40%{background:#fdeef4}100%{background:transparent}}
+  .cmt-hit{animation:cmtHit 2.6s ease-out;border-radius:10px}
   .cmt-row .av{width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;flex:0 0 auto}
   .cmt-row .cb b{font-size:13.5px}.cmt-row .cb .when{color:var(--sub);font-size:11.5px;margin-left:6px}
   .cmt-row .cb p{font-size:13.5px;margin-top:3px;line-height:1.55}
@@ -2180,7 +2183,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
 </div>
 
 <!-- ============ 상세보기(구매 물품 표시) ============ -->
-<div class="overlay dark" id="detailOverlay" onclick="if(event.target===this)close_('detailOverlay')">
+<div class="overlay dark" id="detailOverlay">
   <button class="detail-x" onclick="close_('detailOverlay')" aria-label="닫기" title="닫기">✕</button>
   <div class="detail">
     <div class="detail-photo" id="detailPhoto">
@@ -4354,7 +4357,7 @@ function pushOpenUrl(url){
   if([...document.querySelectorAll('.overlay.on')].some(o=>o.id!=='notifOverlay')){ if(SB&&authUser) loadNotifs().catch(()=>{}); return; }   // 글쓰기 등 다른 창이 열려 있으면 방해하지 않음
   const m=String(url||'').match(/play=([\w-]+)/);
   const p=m ? allPosts().find(x=>String(x.id)===m[1]) : null;
-  if(p){ if($('#notifOverlay').classList.contains('on')) close_('notifOverlay'); openPost(p); return; }
+  if(p){ if($('#notifOverlay').classList.contains('on')) close_('notifOverlay'); const c=String(url||'').match(/[&?#]cmt=([\w-]+)/); openPost(p, false, c?{cmtId:c[1]}:null); return; }   // 댓글 알림이면 댓글 자리로
   if(authUser && !$('#notifOverlay').classList.contains('on')) openNotif();
 }
 function pushOpenFromHash(){
@@ -4611,7 +4614,7 @@ async function ensureFullPost(p){
     p._full=true;
   }catch(e){ /* 실패해도 대표사진으론 보임 */ }
 }
-function openPost(p, _restore){
+function openPost(p, _restore, _jump){
   if(!p)return;
   // 로그인 안 한 사람은 미리보기만 — 자세히 보기는 회원가입 안내
   if(isGuest()){ toast('회원가입하면 놀이 전체를 볼 수 있어요'); openAuth('signup'); return; }
@@ -4631,7 +4634,8 @@ function openPost(p, _restore){
   }
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
   $('#v-post').classList.add('on'); relocateTopbar('post'); window.scrollTo(0,0); syncBrowseSide();
-  if(!_restore) requestAnimationFrame(()=>{ if(_currentPost===p && curViewId()==='post') window.scrollTo(0,0); });   // 새로 연 글은 항상 맨 위에서 시작
+  if(_jump && !_restore) startCmtJump(p, _jump);   // 알림에서 댓글을 눌러 들어옴 → 댓글 자리로 바로 이동
+  else { stopCmtJump(); if(!_restore) requestAnimationFrame(()=>{ if(_currentPost===p && curViewId()==='post') window.scrollTo(0,0); }); }   // 새로 연 글은 항상 맨 위에서 시작
   document.body.classList.remove('nav-browse');
   // 주소창에 이 글의 링크 표시 (실제 저장된 글만) — replaceState라 뒤로가기 기록에는 영향 없음
   try{ history.replaceState(history.state||null, '', location.pathname + ((p.db&&p.id)?('#play='+p.id):'')); }catch(e){}
@@ -4863,7 +4867,7 @@ function openSharedPost(){
   const m=(location.hash||'').match(/play=([\w-]+)/);
   if(!m)return false;
   const p=allPosts().find(x=>String(x.id)===m[1]);
-  if(p){ history.replaceState(null,'',location.pathname); openPost(p); return true; }
+  if(p){ const c=(location.hash||'').match(/[&?#]cmt=([\w-]+)/); history.replaceState(null,'',location.pathname); openPost(p, false, c?{cmtId:c[1]}:null); return true; }   // 폰 알림(댓글)으로 들어오면 댓글 자리로
   return false;
 }
 /* 자료 파일을 몇 명이 받았는지는 그 파일을 올린 사람(글쓴이)과 관리자에게만 보여 줌 */
@@ -5418,7 +5422,7 @@ function renderNotifList(){
     const el=document.createElement('div');el.className='notif-row'+(n.read?'':' unread');
     el.innerHTML=`<div class="av" style="${avStyle(n)}">${avInner(n)}</div>
       <div class="nb"><p><b class="nt-name">${esc(n.name)}</b>${txt}</p><small>${n.when}</small></div><span class="nt-ic">${ic}</span>`;
-    if(post)el.onclick=()=>{close_('notifOverlay');openPost(post);};
+    if(post)el.onclick=()=>{close_('notifOverlay');openPost(post, false, /comment|reply/.test(n.kind||'')?{actorId:n.actorId,text:n.text}:null);};   // 댓글 알림은 그 글의 댓글 자리로
     // 프로필 사진이나 이름을 누르면 그 사람 프로필로 (그 밖의 자리를 누르면 지금처럼 해당 글로)
     if(n.actorId){
       const goProfile=(e)=>{ e.stopPropagation(); close_('notifOverlay');
@@ -5684,7 +5688,7 @@ function renderComments(p){
   if(!p.comments)p.comments=[];
   p.cmt=commentCount(p); if($('#cmtHead'))renderPostEngage(); // 댓글 수 갱신 → 참여 지표 반영
   const box=$('#cmtList');if(!box)return;box.innerHTML='';
-  if(!p.comments.length){box.innerHTML='<div class="empty" style="padding:14px 4px">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</div>';return;}
+  if(!p.comments.length){box.innerHTML='<div class="empty" style="padding:14px 4px">아직 댓글이 없어요. 첫 댓글을 남겨보세요!</div>';try{cmtJumpSync();}catch(e){}return;}
   p.comments.forEach((c,ci)=>{
     const names=[c.name].concat((c.replies||[]).map(r=>r.name)).filter(Boolean);
     const alias={}; [c].concat(c.replies||[]).forEach(x=>{ if(x.name0 && x.name && x.name0!==x.name) alias[x.name0]=x.name; });   // 쓴 당시 이름 → 지금 이름
@@ -5702,6 +5706,57 @@ function renderComments(p){
       </div>`;
     box.appendChild(el);
   });
+  try{ cmtJumpSync(); }catch(e){}
+}
+/* ===== 알림에서 댓글을 눌러 들어온 글: 댓글 자리로 바로 이동 =====
+   사진이 늦게 뜨면서 글 길이가 바뀌어도 댓글이 계속 보이도록, 잠깐 동안(화면을 만지면 바로 멈춤) 위치를 다시 맞춘다 */
+let _cmtJump=null;
+const _CJ_EV=['wheel','touchstart','pointerdown','keydown'];
+function stopCmtJump(){
+  const j=_cmtJump; _cmtJump=null; if(!j)return;
+  try{ if(j.ro) j.ro.disconnect(); }catch(e){}
+  clearTimeout(j.tm);
+  _CJ_EV.forEach(ev=>window.removeEventListener(ev,j.stop,true));
+}
+function startCmtJump(p,hint){
+  stopCmtJump();
+  const j=_cmtJump={p, hint:hint||{}};
+  j.stop=()=>stopCmtJump();
+  _CJ_EV.forEach(ev=>window.addEventListener(ev,j.stop,{capture:true,passive:true}));
+  try{ const b=$('#postBody'); if(b && window.ResizeObserver){ j.ro=new ResizeObserver(()=>{ try{cmtJumpSync();}catch(e){} }); j.ro.observe(b); } }catch(e){}
+  j.tm=setTimeout(stopCmtJump, 8000);
+  cmtJumpSync();
+}
+/* 알림에 해당하는 댓글 찾기: 푸시 알림은 댓글 번호로, 알림 목록은 '쓴 사람 + 내용'으로 (못 찾으면 그 사람의 마지막 댓글) */
+function cmtJumpHit(j){
+  const h=j.hint||{}, all=[];
+  (j.p.comments||[]).forEach((c,ci)=>{ all.push({c,ci,ri:-1}); (c.replies||[]).forEach((r,ri)=>all.push({c:r,ci,ri})); });
+  if(h.cmtId){ const x=all.find(a=>a.c.id!=null && String(a.c.id)===String(h.cmtId)); if(x) return x; }
+  if(h.actorId){
+    const mine=all.filter(a=>a.c.userId===h.actorId), t=String(h.text||'').trim();
+    const same=t?mine.filter(a=>{ const x=String(a.c.text||'').trim(); return !!x && (x===t || x.startsWith(t) || t.startsWith(x)); }):[];
+    return same[same.length-1] || mine[mine.length-1] || null;
+  }
+  return null;
+}
+function cmtJumpSync(){
+  const j=_cmtJump; if(!j)return;
+  if(_currentPost!==j.p || curViewId()!=='post'){ stopCmtJump(); return; }
+  const sec=document.querySelector('#postBody .cmt-sec'); if(!sec)return;
+  let el=null; const hit=cmtJumpHit(j);
+  if(hit){ const row=document.querySelectorAll('#cmtList > .cmt-row')[hit.ci]; if(row) el=hit.ri<0?row:(row.querySelectorAll('.replies > .reply')[hit.ri]||row); }
+  let top=10;   // 위에 붙어 있는 줄(휴대폰 상단바 + '뒤로'·좋아요 줄)에 가리지 않게 그만큼 띄움
+  try{ [document.getElementById('mobTopbar'), document.querySelector('#v-post .post-sticky-head')].forEach(x=>{
+    if(x && x.offsetParent!==null && getComputedStyle(x).position==='sticky') top+=x.getBoundingClientRect().height; }); }catch(e){}
+  const sy=window.scrollY||window.pageYOffset||0, vh=window.innerHeight;
+  let y=sec.getBoundingClientRect().top+sy-top;                      // 기본: 댓글 칸 맨 위가 화면 위쪽에 오게
+  if(el){
+    const r=el.getBoundingClientRect();
+    if(r.bottom+sy-y > vh-90) y=r.top+sy-Math.max(top, Math.round(vh*0.28));   // 댓글이 많아 그 댓글이 화면 밖이면 그 댓글이 보이게
+    if(!el.classList.contains('cmt-hit')) el.classList.add('cmt-hit');           // 어느 댓글인지 잠깐 표시
+  }
+  y=Math.max(0,Math.round(y));
+  if(Math.abs(y-sy)>1) window.scrollTo(0,y);
 }
 /* 답글 맨 앞의 '@닉네임'을 강조 (이 댓글 묶음에 있는 이름만) */
 function mentionHtml(text,names,alias){
@@ -5862,6 +5917,17 @@ function _openDetail(p,startIdx){
   renderDetail();open_('detailOverlay');
 }
 function detailNav(d){_dIdx=(_dIdx+d+_dImgs.length)%_dImgs.length;renderDetail();}
+/* 사진 크게보기: 사진·설명 밖의 검정 배경을 누르면 닫기 (웹에서 사진 양옆 빈 곳 포함).
+   사진에서 누르기 시작해 밖에서 뗀 경우(끌기)는 닫지 않음 */
+(function(){
+  const ov=document.getElementById('detailOverlay'); if(!ov)return;
+  const isBg=t=>t===ov || !!(t && t.classList && t.classList.contains('detail'));
+  let downBg=false;
+  ov.addEventListener('pointerdown',e=>{ downBg=isBg(e.target); });
+  ov.addEventListener('click',e=>{ const ok=downBg && isBg(e.target); downBg=false; if(!ok) return;
+    if(_overlayOpenId==='detailOverlay' && (Date.now()-_overlayOpenTs)<500) return;   // 방금 열린 직후의 유령 클릭은 무시 (다른 창들과 같은 규칙)
+    close_('detailOverlay'); });
+})();
 /* 사진 크게보기: ESC 키로도 닫기 */
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const ov=document.getElementById('detailOverlay'); if(ov&&ov.classList.contains('on'))close_('detailOverlay'); } });
 /* 모바일: 사진을 좌우로 스와이프해서 넘기기 */
