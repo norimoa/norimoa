@@ -11059,7 +11059,7 @@ function renderWritePhotoStrip(){
   const editing=!!_editPost, arr=editing?(_editImages||[]):photos;   // 글 수정도 업로드 2단계와 같은 사진 줄
   if(!arr.length){ sec.style.display='none'; strip.innerHTML=''; return; }
   sec.style.display='';
-  const lab=sec.querySelector('.hint'); if(lab)lab.textContent=editing?'드래그로 순서 변경 · 누르면 사진 편집·설명 수정 · 분홍 번호가 대표사진이에요':'드래그로 순서 변경 · 누르면 편집 · 분홍 번호가 대표사진이에요';
+  const lab=sec.querySelector('.hint'); if(lab)lab.textContent=editing?'드래그로 순서 변경 · 누르면 사진 편집·설명 수정 · 분홍 번호가 대표사진이에요':'드래그로 순서 변경 · 누르면 그 사진·설명으로 이동 · 분홍 번호가 대표사진이에요';
   strip.innerHTML='';
   const ci=coverIndexOf(arr);
   arr.forEach((ph,idx)=>{
@@ -11104,7 +11104,8 @@ function enableWriteStripDrag(strip){
       if(wasMoved){ applyWriteStripOrder(strip); }
       else if(cancelled || Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>10){ /* 스크롤하느라 손가락이 지나간 것 → 사진을 열지 않음 */ }
       else{ const arr=_editPost?_editImages:photos, idx=arr.indexOf(el._ph);
-        if(idx>=0){ if(_editPost) openEditPhotos(idx); else editWritePhoto(idx); } } };
+        if(idx>=0){ swallowNextClick();   // 같은 터치가 새로 나타난 화면의 사진·버튼까지 눌러 '사진 편집'이 열리던 것을 막음
+          if(_editPost) openEditPhotos(idx); else editWritePhoto(idx); } } };
     thumb.addEventListener('pointerup',e=>finish(e,false));
     thumb.addEventListener('pointercancel',e=>finish(e,true));
   });
@@ -11119,28 +11120,39 @@ function applyWriteStripOrder(strip){
   updatePhotoOrder();
   renderWritePhotoStrip();
 }
+/* 화면이 바뀌는 순간의 터치가 '새로 나타난 화면'까지 누르지 않게, 잠깐 동안 바로 다음 클릭 한 번을 무시 */
+function swallowNextClick(ms){
+  ms=ms||450; const until=Date.now()+ms;
+  const off=()=>{ document.removeEventListener('click',h,true); clearTimeout(t); };
+  const h=e=>{ off(); if(Date.now()<until){ e.stopPropagation(); e.preventDefault(); } };
+  const t=setTimeout(off,ms);
+  document.addEventListener('click',h,true);
+}
+/* 사진 카드(사진 + 설명 쓰는 칸)가 한눈에 보이게 스크롤. 카드가 화면보다 길면 설명 칸이 보이도록 아래쪽에 맞춤 */
+function showPhotoCard(card){
+  if(!card) return;
+  const box=card.closest('.up-body');
+  if(box){
+    const br=box.getBoundingClientRect(), cr=card.getBoundingClientRect(), pad=12;
+    const top=box.scrollTop+(cr.top-br.top), fits=cr.height+pad*2<=br.height;
+    const y=fits ? top-(br.height-cr.height)/2 : top+cr.height-br.height+pad;
+    try{ box.scrollTo({top:Math.max(0,y),behavior:'smooth'}); }catch(e){ box.scrollTop=Math.max(0,y); }
+  } else { try{ card.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ card.scrollIntoView(); } }
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  setTimeout(()=>card.classList.remove('flash'),1500);
+}
 /* 글 수정: 위쪽 사진을 누르면 '사진 편집' 창을 열고 그 사진으로 스크롤 */
 function openEditPhotos(idx){
   renderEditImages(); open_('editPhotosOverlay');
   const card=document.querySelector(`#writeImages .photo-card[data-i="${idx}"]`);
-  if(card) setTimeout(()=>{
-    try{ card.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ card.scrollIntoView(); }
-    card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
-    setTimeout(()=>card.classList.remove('flash'),1500);
-  },140);
+  if(card) setTimeout(()=>showPhotoCard(card),140);
 }
 function closeEditPhotos(){ close_('editPhotosOverlay'); renderWritePhotoStrip(); }
-/* 미리보기 사진을 누르면 → 사진 편집 단계로 돌아가 그 사진으로 스크롤 */
+/* 미리보기 사진을 누르면 → 사진 단계로 돌아가 그 사진과 설명 쓰는 칸이 보이게 스크롤 ('사진 편집' 화면은 열지 않음) */
 function editWritePhoto(idx){
   backToPhotos();
   const ph=photos[idx];
-  if(ph&&ph.el){
-    setTimeout(()=>{
-      try{ ph.el.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ ph.el.scrollIntoView(); }
-      ph.el.classList.remove('flash'); void ph.el.offsetWidth; ph.el.classList.add('flash');
-      setTimeout(()=>ph.el&&ph.el.classList.remove('flash'),1500);
-    },140);
-  }
+  if(ph&&ph.el) setTimeout(()=>{ if(ph.el) showPhotoCard(ph.el); },140);
 }
 function backToPhotos(){
   $('#writeOverlay').classList.remove('on');
