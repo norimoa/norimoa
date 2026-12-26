@@ -656,6 +656,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .push-sw[aria-checked="true"]{background:#86736b}
   .push-sw[aria-checked="true"] i{transform:translateX(18px)}
   .notif-row .nt-go{cursor:pointer}
+  #cmtList [data-cgo]{cursor:pointer}
+  #cmtList b[data-cgo]:hover{text-decoration:underline}
   .notif-row b.nt-go:hover{text-decoration:underline}
 
   /* ---------- 댓글 대댓글 ---------- */
@@ -5715,12 +5717,13 @@ function renderComments(p){
   p.comments.forEach((c,ci)=>{
     const names=[c.name].concat((c.replies||[]).map(r=>r.name)).filter(Boolean);
     const alias={}; [c].concat(c.replies||[]).forEach(x=>{ if(x.name0 && x.name && x.name0!==x.name) alias[x.name0]=x.name; });   // 쓴 당시 이름 → 지금 이름
-    const replies=(c.replies||[]).map((rp,ri)=>`<div class="reply"><div class="av sm" style="${avStyle(rp)}">${avInner(rp)}</div>
-      <div class="rb"><b>${esc(rp.name)}</b> <span class="when">${rp.when}</span>${canDelComment(rp)?`<button class="cmt-del" onclick="delReply(${ci},${ri})" title="답글 삭제">${ICO.trash} 삭제</button>`:''}<p>${mentionHtml(rp.text,names,alias)}</p>
+    const go=(x,ri)=>x&&x.userId?` data-cgo="1" onclick="openCmtAuthor(${ci},${ri})" title="프로필 보기"`:'';   // 프로필 사진·이름을 누르면 그 사람 프로필 창
+    const replies=(c.replies||[]).map((rp,ri)=>`<div class="reply"><div class="av sm" style="${avStyle(rp)}"${go(rp,ri)}>${avInner(rp)}</div>
+      <div class="rb"><b${go(rp,ri)}>${esc(rp.name)}</b> <span class="when">${rp.when}</span>${canDelComment(rp)?`<button class="cmt-del" onclick="delReply(${ci},${ri})" title="답글 삭제">${ICO.trash} 삭제</button>`:''}<p>${mentionHtml(rp.text,names,alias)}</p>
         <button class="reply-btn" onclick="replyToReply(${ci},${ri})">${ICO.reply} 답글</button></div></div>`).join('');
     const el=document.createElement('div');el.className='cmt-row';
-    el.innerHTML=`<div class="av" style="${avStyle(c)}">${avInner(c)}</div>
-      <div class="cb"><b>${esc(c.name)}</b><span class="when">${c.when}</span><p>${esc(c.text)}</p>
+    el.innerHTML=`<div class="av" style="${avStyle(c)}"${go(c,-1)}>${avInner(c)}</div>
+      <div class="cb"><b${go(c,-1)}>${esc(c.name)}</b><span class="when">${c.when}</span><p>${esc(c.text)}</p>
         <button class="reply-btn" onclick="toggleReply(${ci})">${ICO.reply} 답글</button>
         ${canDelComment(c)?`<button class="cmt-del" onclick="delComment(${ci})" title="댓글 삭제">${ICO.trash} 삭제</button>`:''}
         <div class="replies">${replies}</div>
@@ -5730,6 +5733,12 @@ function renderComments(p){
     box.appendChild(el);
   });
   try{ cmtJumpSync(); }catch(e){}
+}
+/* 댓글·답글의 프로필 사진이나 이름을 누르면 그 사람 프로필 창 (알림 창과 같은 방식) */
+function openCmtAuthor(ci,ri){
+  const p=_currentPost, c=p&&p.comments&&p.comments[ci], x=(ri==null||ri<0)?c:(c&&c.replies&&c.replies[ri]);
+  if(!x||!x.userId) return;
+  openAuthor({db:true, user_id:x.userId, author:{name:x.name||'선생님', org:'', icon:x.icon, photo:x.photo, init:(x.name||'선')[0], color:x.color||'#86736b'}});
 }
 /* ===== 알림에서 댓글을 눌러 들어온 글: 댓글 자리로 바로 이동 =====
    사진이 늦게 뜨면서 글 길이가 바뀌어도 댓글이 계속 보이도록, 잠깐 동안(화면을 만지면 바로 멈춤) 위치를 다시 맞춘다 */
