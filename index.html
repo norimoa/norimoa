@@ -3299,9 +3299,10 @@ function isGuest(){return !!(SB && !authUser);}
 const ADMIN_EMAIL='1004chldbstj3@gmail.com';
 function isAdmin(){ return !!(SB && authUser && (authUser.email||'').toLowerCase()===ADMIN_EMAIL); }
 const roles=['유아교사','학부모','학원','학생/예비교사','기타'];
-const profileIcons=['🧑','🐣','🌸','🌊','🦋','🌈','🐬','🌻','⭐'];
-/* 프로필 사진·아이콘을 아무것도 설정하지 않았을 때 보이는 기본 아바타 (인스타그램 스타일 회색 사람 아이콘) */
-const DEFAULT_AV_ICON='<svg viewBox="0 0 100 100" width="62%" height="62%" style="display:block" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="38" r="19" fill="#86736b"/><path d="M50 62c-24 0-42 13-42 30v8h84v-8c0-17-18-30-42-30z" fill="#86736b"/></svg>';
+const profileIcons=['🌸','☀️','🌟','🌙','🐣','🐰','🐋','👼🏻','🍼'];   // 고를 수 있는 아이콘 (예전 아이콘을 쓰던 회원은 저장된 그대로 보임)
+/* 프로필 사진·아이콘을 아무것도 설정하지 않았을 때 보이는 기본 아바타 (인스타그램 스타일 회색 사람 아이콘)
+   그림이 머리 위(19)~어깨 아래(100)라서, 보이는 범위를 9.5 내려(viewBox) 동그라미 정중앙에 오게 함 */
+const DEFAULT_AV_ICON='<svg viewBox="0 9.5 100 100" width="62%" height="62%" style="display:block" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="38" r="19" fill="#86736b"/><path d="M50 62c-24 0-42 13-42 30v8h84v-8c0-17-18-30-42-30z" fill="#86736b"/></svg>';
 /* 사진/아이콘 유무에 따른 아바타 배경색: 사진 > 아이콘 미설정(기본, 다른 아이콘과 같은 연분홍) > 아이콘(연분홍) > 색상+대표글자 순 */
 function avBg(a){return (a&&a.photo)?'#eee':(a&&('icon' in a)&&!a.icon)?'#f3ddd6':(a&&a.icon)?'#f3ddd6':((a&&a.color)||'#ccc');}
 const myPlays=[
@@ -3583,7 +3584,9 @@ function renderPeIcons(){
   none.className=(!peSel.photo&&!peSel.icon)?'on':'';
   none.onclick=()=>{peSel.icon='';peSel.photo='';peSel.photoIsNew=false;renderPeAvatar();renderPeIcons();};
   box.appendChild(none);
-  profileIcons.forEach(ic=>{const b=document.createElement('button');b.textContent=ic;
+  // 지금 쓰는 아이콘이 목록에서 빠진 예전 아이콘이면, 그대로 다시 고를 수 있게 맨 뒤에 함께 보여 줌
+  const list=profileIcons.slice(); [profile.icon, peSel.icon].forEach(ic=>{ if(ic && !list.includes(ic)) list.push(ic); });
+  list.forEach(ic=>{const b=document.createElement('button');b.textContent=ic;
     b.className=(!peSel.photo&&peSel.icon===ic)?'on':'';
     b.onclick=()=>{peSel.icon=ic;peSel.photo='';peSel.photoIsNew=false;renderPeAvatar();renderPeIcons();};box.appendChild(b);});
 }
