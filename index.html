@@ -501,6 +501,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .title-input input{width:100%;border:1px solid #eee;border-radius:11px;padding:13px 40px 13px 14px;
     font-size:14.5px;background:#fafafb;font-family:inherit}
   .title-input input:focus{outline:none;border-color:var(--coral);background:#fff}
+  .title-input.need input{border-color:#e0607e;background:#fff7f9}
+  .title-warn{margin:6px 2px 0;font-size:12.5px;font-weight:700;color:#d1456a}
   .title-input .pen{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#c3ab9f;font-size:14px}
   .seg{display:flex;flex-wrap:wrap;gap:8px}
   .seg button{border:1px solid #e7dcd6;background:#fff;color:#837b73;border-radius:20px;
@@ -3610,7 +3612,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // 카메라 창이 어떤 방법으로 닫히든(뒤로가기 포함) 카메라를 반드시 끔
   { const co=$('#camOverlay'); if(co && window.MutationObserver) new MutationObserver(()=>{ if(!co.classList.contains('on')) camStop(); }).observe(co,{attributes:true,attributeFilter:['class']}); }
   // 제목·본문을 고치면 '저장 안 된 변경'으로 표시 (닫기 확인용)
-  const pt=$('#pTitle'); if(pt)pt.addEventListener('input',markDirty);
+  const pt=$('#pTitle'); if(pt){ pt.addEventListener('input',markDirty); pt.addEventListener('input',()=>{ if(pt.value.trim()) clearTitleWarn(); }); }
   const pb=$('#pBody'); if(pb)pb.addEventListener('input',markDirty);
 });
 /* 프로필(이름·사진·아이콘)이 바뀌면 내가 쓴 모든 글에 저장된 저자 표시도 함께 바꿔준다.
@@ -4986,6 +4988,7 @@ function syncBodySize(old){
   const bar=pb.previousElementSibling, v=bar&&bar.querySelector('.sz-val'); if(v) v.textContent=old?'17':'15';
 }
 function setWriteMode(edit){
+  clearTitleWarn();
   syncBodySize(!!(edit && _editPost && !body15(_editPost)));
   const t=$('#writeTitle');if(t)t.innerHTML=edit?(ICO.edit+' 놀이 수정'):'2단계 · 글 작성하기';
   const bk=$('#writeBack');if(bk)bk.style.display=edit?'none':'';
@@ -4994,6 +4997,20 @@ function setWriteMode(edit){
   const db=$('#writeDraftBtn');if(db)db.style.display=edit?'none':''; // 수정 모드에선 임시저장 숨김
 }
 function submitWrite(){ if(_editPost) saveEdit(); else publishPost(); }
+/* 제목을 안 적고 올리려 하면: 올리지 않고 제목 칸으로 데려가 '제목을 적어주세요' 안내. 제목이 있으면 false */
+function needTitle(){
+  const inp=$('#pTitle'); if(!inp || inp.value.trim()) return false;
+  try{ const ep=$('#editPhotosOverlay'); if(ep && ep.classList.contains('on')) closeEditPhotos(); }catch(e){}   // 사진 편집 창에서 눌렀으면 제목 칸이 보이게 닫음
+  const wrap=inp.closest('.title-input');
+  if(wrap){ wrap.classList.add('need');
+    let w=$('#pTitleWarn'); if(!w){ w=document.createElement('div'); w.id='pTitleWarn'; w.className='title-warn'; w.textContent='놀이 제목을 적어주세요'; wrap.insertAdjacentElement('afterend',w); }
+    w.style.display=''; }
+  try{ const box=inp.closest('.up-body'); if(box) box.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
+  try{ inp.focus({preventScroll:true}); }catch(e){}
+  toast('놀이 제목을 적어주세요');
+  return true;
+}
+function clearTitleWarn(){ const inp=$('#pTitle'), wrap=inp&&inp.closest('.title-input'); if(wrap)wrap.classList.remove('need'); const w=$('#pTitleWarn'); if(w)w.style.display='none'; }
 function closeWrite(){ _editPost=null; setWriteMode(false); close_('writeOverlay'); }
 /* 작성 중 내용이 있는지 (제목·본문·사진 중 하나라도) */
 function hasWriteContent(){
@@ -5360,11 +5377,12 @@ async function addEditPhotos(fileList){
 async function saveEdit(){
   if(_publishing) return;       // 중복 클릭(더블 저장) 방지
   const p=_editPost;if(!p)return;
+  if(needTitle())return;        // 제목을 지운 채로는 저장하지 않고 안내
   _publishing=true; showUploading(true,'수정 내용을 저장하는 중이에요…');
   try{
-  const title=$('#pTitle').value.trim()||'놀이';
+  const title=$('#pTitle').value.trim();
   const _bodyTxt=richToMarks($('#pBody'));
-  const body=(stripFmt(_bodyTxt).trim() ? _bodyTxt : titleAsBody(title)) + buildTripTag() + buildFlowTag();
+  const body=(stripFmt(_bodyTxt).trim() ? _bodyTxt : '') + buildTripTag() + buildFlowTag();   // 내용을 안 적으면 빈칸 그대로
   syncBodyTags(true);
   const catLabels=[...sel.cat].map(k=>k.split('::')[1]);          // 카테고리(띄어쓰기 유지)
   const photoTags=_editImages.flatMap(im=>extractHashtags(im.desc,true));   // 사진 설명 속 해시태그도 수집
@@ -10833,7 +10851,7 @@ function openUpload(presetCat){
     const drafts=loadDrafts();
     if(drafts.length){ renderDraftList(drafts); open_('draftOverlay'); return; }
   }
-  if(!photos.length){ resetSel(); const pb=$('#pBody'); if(pb)pb.innerHTML=''; $('#pTitle').value=''; attachments=[]; renderAttachList(); postRefs=[]; renderRefList(); _flow={type:'',nodes:[]}; _pflow={type:'',nodes:[]}; _flowHost=null; _bodyTagSet=new Set(); _editPost=null; _currentDraftId=null; _draftDirty=false; _uploadVideo=null; renderVideoBox(); _postPriv=false; { const pc=$('#postPrivChk'); if(pc)pc.checked=false; } _tripVals=null; { const _ts=$('#tripSec'); if(_ts){_ts.innerHTML='';_ts.style.display='none';} } }
+  if(!photos.length){ resetSel(); const pb=$('#pBody'); if(pb)pb.innerHTML=''; $('#pTitle').value=''; clearTitleWarn(); attachments=[]; renderAttachList(); postRefs=[]; renderRefList(); _flow={type:'',nodes:[]}; _pflow={type:'',nodes:[]}; _flowHost=null; _bodyTagSet=new Set(); _editPost=null; _currentDraftId=null; _draftDirty=false; _uploadVideo=null; renderVideoBox(); _postPriv=false; { const pc=$('#postPrivChk'); if(pc)pc.checked=false; } _tripVals=null; { const _ts=$('#tripSec'); if(_ts){_ts.innerHTML='';_ts.style.display='none';} } }
   if(_uploadPreset){ if(!photos.length) sel.cat=new Set(catLabelsToKeys([_uploadPreset])); _uploadPreset=null; }
   upNote(_upNoteMsg);
   $('#uploadOverlay').classList.add('on');
@@ -11454,11 +11472,12 @@ async function uploadVideoIfAny(){
 async function publishPost(){
   if(_publishing) return;       // 이미 올리는 중이면 두 번째 클릭 무시(더블 업로드 방지)
   if(!photos.length && !_uploadVideo){toast('사진이나 영상을 하나 이상 올려주세요');return;}
+  if(needTitle())return;        // 제목을 안 적었으면 올리지 않고 안내
   if(refLinkPending())return;   // 링크 적고 '추가' 안 누른 경우 안내
   if(SB && !authUser){toast('로그인 후 올릴 수 있어요');closeUpload();openAuth('login');return;}
   _publishing=true; showUploading(true,'글이 올라가는 중이에요…');
   try{
-  const title=($('#pTitle').value.trim()||'놀이');
+  const title=$('#pTitle').value.trim();
   const body=composeBody();               // 항목별 칸을 합친 전체 글
   syncBodyTags(true);                     // 본문 맨 끝 해시태그까지 마저 수집
   const catLabels=[...sel.cat].map(k=>k.split('::')[1]);          // 카테고리(띄어쓰기 유지)
@@ -11476,7 +11495,7 @@ async function publishPost(){
   }));
   const coverI=coverIndexOf(photos);              // 대표사진 위치(지정 안 하면 첫 사진)
   images.forEach((im,k)=>im.cover=(k===coverI));  // 순서는 그대로 두고 대표사진만 표시
-  const topDesc = (body || (sel.nuri.size ? `${sel.age!=='선택 안함'?'['+String(sel.age).replace(/,/g,'·')+'] ':''}${[...sel.nuri].join(', ')}` : titleAsBody(title))) + buildTripTag() + buildFlowTag();
+  const topDesc = (stripFmt(body).trim() ? body : '') + buildTripTag() + buildFlowTag();   // 내용을 안 적으면 내용은 빈칸 그대로 (예전엔 제목·누리과정 문구를 대신 채웠음)
 
   // ── 실제 저장(Supabase) ─────────────────────────────
   if(SB && authUser){
