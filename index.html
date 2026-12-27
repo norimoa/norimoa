@@ -1450,6 +1450,12 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .tpost .tt{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.66));
     color:#fff;font-size:12.5px;font-weight:700;padding:16px 10px 8px}
   .tpost .pcount{top:8px;right:8px}
+  .tpost .tp-priv{position:absolute;left:8px;top:8px;z-index:1;display:inline-flex;align-items:center;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:10px}
+  .tpost .tp-priv.with-x{left:38px}
+  .folder .priv-badge2{position:absolute;right:8px;top:8px;display:inline-flex;align-items:center;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:10px}
+  .priv-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .priv-off{border:1px solid var(--coral);background:#fff;color:var(--coral);font-family:inherit;font-size:12px;font-weight:700;border-radius:8px;padding:4px 11px;cursor:pointer}
+  .priv-off:hover{background:var(--coral);color:#fff}
 
   /* ---------- post detail page ---------- */
   .post-topbar{display:flex;align-items:center;gap:14px;background:#fff;border-radius:14px;box-shadow:var(--shadow);
@@ -4641,7 +4647,7 @@ function openPost(p, _restore, _jump){
   if(!p)return;
   // 로그인 안 한 사람은 미리보기만 — 자세히 보기는 회원가입 안내
   if(isGuest()){ toast('회원가입하면 놀이 전체를 볼 수 있어요'); openAuth('signup'); return; }
-  if(p.priv && !isMinePost(p)){ toast('비공개(나만 보기) 글이에요'); return; }   // 남의 비공개 글 접근 차단
+  if(!canOpenPost(p)){ toast('비공개(나만 보기) 글이에요'); return; }   // 남의 비공개 글 접근 차단 (관리자는 열 수 있음)
   if(!_restore){
     const same = curViewId()==='post' && _currentPost && (_currentPost===p || (p.db && _currentPost.db && _currentPost.id===p.id));
     if(same) _consume(_closeLayeredOverlays());   // 같은 글(수정 후 다시 열기 등) → 기록 추가 없음
@@ -4706,7 +4712,7 @@ function renderPostPage(p){
   const hashLine=(p.tags||[]).map(x=>'#'+noSpace(x)).join(' ');
   $('#postBody').innerHTML=`
     <div class="post-hero">
-      ${(isMinePost(p)&&p.priv)?`<div style="margin-bottom:8px"><span class="priv-badge"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>나만 보기</span></div>`:''}
+      ${p.priv?`<div class="priv-line"><span class="priv-badge">${LOCK_ICO}${isMinePost(p)?'나만 보기':'비공개 글 · 작성자와 관리자만 보여요'}</span>${(!isMinePost(p)&&p.db&&isAdmin())?'<button type="button" class="priv-off" onclick="adminUnprivatePost()">나만 보기 해제</button>':''}</div>`:''}
       <h1 class="ph-title">${esc((p.title||'놀이').replace(/^#/,''))}</h1>
       ${(catChips||ageChips)?`<div class="ph-cats">${catChips}${ageChips}</div>`:''}
       ${nuriChips?`<div class="ph-nuri">${nuriChips}</div>`:''}
@@ -5061,6 +5067,23 @@ async function openEdit(){
   $('#uploadOverlay').classList.remove('on');
   open_('writeOverlay');
   _editBaseline=editStateSignature(); // 연 시점의 상태를 기준으로 저장
+}
+const LOCK_ICO='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:2px"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+/* 관리자: 다른 사람의 비공개(나만 보기) 글을 다시 공개로 */
+let _unprivBusy=false;
+async function adminUnprivatePost(){
+  const p=_currentPost; if(!p||!p.db||!p.priv||!isAdmin()||_unprivBusy) return;
+  if(!confirm('이 글의 나만 보기를 해제할까요?\n해제하면 모든 회원에게 다시 보여요.')) return;
+  _unprivBusy=true;
+  try{
+    const {error}=await SB.from('posts').update({is_private:false}).eq('id',p.id);
+    if(error){ toast('해제하지 못했어요: '+(error.message||'잠시 후 다시 시도해 주세요')); return; }
+    p.priv=false;
+    if(_currentPost===p && curViewId()==='post') renderPostPage(p);
+    try{ renderFeed(); }catch(e){}
+    toast('나만 보기를 해제했어요 · 이제 모두에게 보여요');
+  }catch(e){ toast('해제하지 못했어요. 잠시 후 다시 시도해 주세요'); }
+  finally{ _unprivBusy=false; }
 }
 function deletePost(){
   const p=_currentPost;if(!p||!canEdit(p))return;
@@ -5552,7 +5575,7 @@ function renderMyFolders(){renderFolderRow('upload',true);renderFolderRow('saved
 function tpostEl(p, removeFn){
   const el=document.createElement('div');el.className='tpost';
   el.innerHTML=`<img src="${coverThumb(p)}" alt="" loading="lazy" decoding="async">${imagesOf(p).length>1?`<span class="pcount">${PHOTO_ICO}${imagesOf(p).length}</span>`:''}
-    ${removeFn?'<button class="tp-x">✕</button>':''}<div class="tt">${p.title}</div>`;
+    ${removeFn?'<button class="tp-x">✕</button>':''}${p.priv?`<span class="tp-priv${removeFn?' with-x':''}" title="나만 보기(비공개) 글">${LOCK_ICO}비공개</span>`:''}<div class="tt">${p.title}</div>`;
   el.onclick=()=>{ if(isGuest()) close_('folderOverlay'); openPost(p); };   // 창은 openPost가 닫으면서 기억 → 뒤로 오면 이 폴더가 다시 열림
   if(removeFn){el.querySelector('.tp-x').onclick=e=>{e.stopPropagation();removeFn();};}
   return el;
@@ -8191,7 +8214,7 @@ function renderAuthorInto(p, headEl, bodyEl, full){
   if(!headEl||!bodyEl)return;
   const a=p.author||{};
   const isMe = !!(authUser && p.user_id===authUser.id);
-  const tp=(window._dbPosts||[]).filter(x=>x.user_id===p.user_id);
+  const tp=(window._dbPosts||[]).filter(x=>x.user_id===p.user_id && canOpenPost(x));   // 남의 비공개 글은 관리자에게만
   const canFollow = !!(SB && authUser && p.user_id && !isMe);
   const followBtn = canFollow ? `<button class="foll-btn ${myFollowing.has(p.user_id)?'':'off'}" data-follow="1">${myFollowing.has(p.user_id)?'팔로잉':'+ 팔로우'}</button>` : '';
   const fwId=full?'pfFollowers2':'pfFollowers', fgId=full?'pfFollowing2':'pfFollowing';
@@ -8210,8 +8233,8 @@ function renderAuthorInto(p, headEl, bodyEl, full){
   const frow=upSec.querySelector('.folder-row');
   if(isMe){ renderFolderRow('upload', false, frow); } // 내 프로필: 마이페이지와 동일한 폴더
   else {
-    renderAiFolderRow(frow, tp); // 우선 AI 분류로 표시하고
-    loadPublicFolders(p.user_id).then(folders=>{ if(folders&&folders.length && document.body.contains(frow)) renderExternalFolders(frow, folders, tp); }); // 실제 폴더가 있으면 그걸로 교체
+    renderAiFolderRow(frow, tp); adminPrivTile(frow, tp); // 우선 AI 분류로 표시하고
+    loadPublicFolders(p.user_id).then(folders=>{ if(folders&&folders.length && document.body.contains(frow)){ renderExternalFolders(frow, folders, tp); adminPrivTile(frow, tp); } }); // 실제 폴더가 있으면 그걸로 교체
   }
   if(isMe){
     const svSec=document.createElement('div');svSec.className='prof-sec';
@@ -8241,6 +8264,23 @@ function openTeacher(tid){
     renderFolderRow('saved', false, svSec.querySelector('.folder-row'));
   }
   open_('teacherOverlay', ()=>openTeacher(tid));
+}
+/* 관리자에게만: 그 사람의 비공개 글을 한곳에 모은 폴더를 맨 앞에 보여 줌 (열어서 '나만 보기 해제' 가능) */
+function adminPrivTile(box, list){
+  if(!box || !isAdmin()) return;
+  const hid=(list||[]).filter(x=>x.priv && !isMinePost(x)); if(!hid.length) return;
+  const el=folderTile(`<img src="${coverThumb(hid[0])}" alt="">`,hid.length,'비공개 글','priv-badge2',LOCK_ICO+'관리자만 보임');
+  el.classList.add('priv-folder');
+  const uid=hid[0].user_id;
+  el.onclick=()=>showAdminPriv(uid);
+  box.insertBefore(el, box.firstChild);
+}
+function showAdminPriv(uid){   // 그 사람의 비공개 글 목록 (열 때마다 지금 상태로 다시 모음 → 해제한 글은 빠짐)
+  if(!isAdmin()) return;
+  const arr=(window._dbPosts||[]).filter(x=>x.user_id===uid && x.priv);
+  $('#folderTitle').innerHTML=`${LOCK_ICO} 비공개 글 <span class="fsub">· ${arr.length}개 · 관리자에게만 보여요</span>`; $('#folderActions').innerHTML='';
+  fillFolderFlowOrList(arr, g=>{ if(!arr.length){g.innerHTML='<div class="empty">비공개 글이 없어요</div>';return;} arr.forEach(p=>g.appendChild(tpostEl(p))); });
+  open_('folderOverlay', ()=>showAdminPriv(uid));
 }
 function renderExternalFolders(box, folders, posts){   // 다른 선생님 프로필: 그 사람이 만든 실제 폴더 + 나머지 AI
   box.innerHTML='';
@@ -10005,7 +10045,9 @@ const catData=[
 const ages=['선택 안함','0~2세','3세','4세','5세','혼합연령'];
 let sel;
 let _postPriv=false;   // '나만 보기'(비공개) 상태
-function canSeePost(p){ return p ? (!p.priv || isMinePost(p)) : true; }   // 비공개 글은 작성자만
+function canSeePost(p){ return p ? (!p.priv || isMinePost(p)) : true; }   // 비공개 글은 작성자만 (둘러보기·추천·검색 등 모든 목록)
+/* 비공개 글을 '열어 볼' 수 있는 사람: 작성자 + 관리자. 관리자는 그 사람 프로필 폴더에서만 비공개 글이 보이고, 거기서 열어 해제할 수 있음 */
+function canOpenPost(p){ return p ? (!p.priv || isMinePost(p) || (p.db && isAdmin())) : true; }
 function resetSel(){sel={age:'선택 안함',nuri:new Set(),cat:new Set(),tags:[]};}
 resetSel();
 
