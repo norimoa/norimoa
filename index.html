@@ -754,8 +754,9 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .up-note{max-width:none;margin:0 0 12px}
   .add-photo.add-cam{display:flex;align-items:center;justify-content:center;gap:6px;border-style:solid;border-color:#e7dcd6;background:#fff;color:var(--ink);margin-top:6px}
   .fa-btn.ei-cam{display:inline-flex;align-items:center;gap:5px;margin-left:6px;vertical-align:top}
-  .pe-icons{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;max-width:360px;margin:0 auto}
-  .pe-icons button{width:48px;height:48px;border-radius:50%;background:#f6ddd8;border:2px solid transparent;font-size:24px;display:grid;place-items:center}
+  .pe-icons{display:grid;grid-template-columns:repeat(5,minmax(0,48px));justify-content:center;gap:12px;max-width:360px;margin:0 auto}   /* 항상 5개씩 두 줄 */
+  .pe-icons button{width:100%;height:auto;aspect-ratio:1/1;padding:0;border-radius:50%;background:#f6ddd8;border:2px solid transparent;font-size:24px;display:grid;place-items:center}
+  @media(max-width:360px){ .pe-icons{gap:8px} .pe-icons button{font-size:21px} }
   .pe-icons button.on{border-color:var(--coral)}
   .pe-field{text-align:left;margin-top:18px}
   .pe-field label{display:block;font-size:13px;font-weight:600;color:#666;margin-bottom:7px}
@@ -3584,9 +3585,8 @@ function renderPeIcons(){
   none.className=(!peSel.photo&&!peSel.icon)?'on':'';
   none.onclick=()=>{peSel.icon='';peSel.photo='';peSel.photoIsNew=false;renderPeAvatar();renderPeIcons();};
   box.appendChild(none);
-  // 지금 쓰는 아이콘이 목록에서 빠진 예전 아이콘이면, 그대로 다시 고를 수 있게 맨 뒤에 함께 보여 줌
-  const list=profileIcons.slice(); [profile.icon, peSel.icon].forEach(ic=>{ if(ic && !list.includes(ic)) list.push(ic); });
-  list.forEach(ic=>{const b=document.createElement('button');b.textContent=ic;
+  // 기본 + 아이콘 9개 = 5개씩 두 줄만 보여 줌 (예전 아이콘을 쓰는 회원은 바꾸기 전까지 그 아이콘 그대로 유지)
+  profileIcons.forEach(ic=>{const b=document.createElement('button');b.textContent=ic;
     b.className=(!peSel.photo&&peSel.icon===ic)?'on':'';
     b.onclick=()=>{peSel.icon=ic;peSel.photo='';peSel.photoIsNew=false;renderPeAvatar();renderPeIcons();};box.appendChild(b);});
 }
