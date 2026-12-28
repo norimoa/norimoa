@@ -4751,7 +4751,7 @@ function renderPostPage(p){
     <div class="pd-sec">
       <div class="pf-stack">${photos}</div>
     </div>
-    ${(p.attachments&&p.attachments.length)?`<div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>첨부파일</h4><div class="attach-list">${p.attachments.map((a,ai)=>`<a class="attach-chip" href="${a.url}" target="_blank" rel="noopener" download="${esc(a.name)}" onclick="recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${ai})"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;flex:0 0 auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><b>${esc(a.name)}</b><span>${fmtSize(a.size)}${canSeeDl(p)?` · ⬇ <b id="dln-${ai}">${(window._dlCounts&&window._dlCounts[a.url])||0}</b>명`:''}</span></a>`).join('')}</div></div>`:''}
+    ${(p.attachments&&p.attachments.length)?`<div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>첨부파일</h4><div class="attach-list">${p.attachments.map((a,ai)=>`<a class="attach-chip" ${attLinkAttrs(a)} onclick="attTapNote();recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${ai})"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;flex:0 0 auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><b>${esc(a.name)}</b><span>${fmtSize(a.size)}${canSeeDl(p)?` · ⬇ <b id="dln-${ai}">${(window._dlCounts&&window._dlCounts[a.url])||0}</b>명`:''}</span></a>`).join('')}</div></div>`:''}
     ${refsHTML(p)}
     <div id="commBacklinks"></div>
     ${productsHTML(p)}
@@ -4919,6 +4919,25 @@ function openSharedPost(){
 /* 자료 파일을 몇 명이 받았는지는 그 파일을 올린 사람(글쓴이)과 관리자에게만 보여 줌 */
 function canSeeDl(p){ return canEdit(p); }
 // 첨부파일 다운로드 기록 (받은 사람 수 집계) — 같은 사람이 여러 번 받아도 1명
+/* 첨부파일 링크: 저장소(Supabase)에 올린 파일은 주소 뒤에 ?download=파일이름 을 붙여 '바로 내려받기'로 엶.
+   - 예전처럼 새 창(target=_blank)으로 열면 휴대폰(특히 아이폰·앱)에서 팝업 차단에 걸리거나 빈 창만 떴다 닫혀 파일이 안 열리는 것처럼 보임
+   - 이 방식은 지금 화면을 떠나지 않고 내려받기만 시작되고, 파일 이름도 올릴 때의 한글 이름 그대로 저장됨
+   - 저장소 주소가 아닌 링크는 예전처럼 새 창으로 */
+function attName(a){
+  let n=String((a&&a.name)||'').trim().replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'_');
+  const ext=(String((a&&a.url)||'').split(/[?#]/)[0].match(/\.([A-Za-z0-9]{1,6})$/)||[])[1]||'';
+  if(!n) n='첨부파일';
+  if(ext && !/\.[A-Za-z0-9]{1,6}$/.test(n)) n+='.'+ext;
+  return n;
+}
+function attIsStore(a){ return /^https?:\/\/[^/]+\/storage\/v1\/object\/public\//i.test(String((a&&a.url)||'')); }
+function attHref(a){
+  const u=String((a&&a.url)||'');
+  if(!attIsStore(a) || /[?&]download(=|&|$)/.test(u)) return u;
+  return u+(u.includes('?')?'&':'?')+'download='+encodeURIComponent(attName(a));
+}
+function attLinkAttrs(a){ return `href="${esc(attHref(a))}" ${attIsStore(a)?'':'target="_blank" '}rel="noopener" download="${esc(attName(a))}"`; }
+function attTapNote(){ try{ if(matchMedia('(pointer:coarse)').matches) toast('파일 내려받기를 시작했어요 · 휴대폰의 다운로드 알림에서 열 수 있어요'); }catch(e){} }
 async function recordDownload(url, postId, ai){
   window._dlCounts=window._dlCounts||{};
   let n=window._dlCounts[url]||0;
@@ -7968,7 +7987,7 @@ function commAttachHTML(atts){
   atts=atts||[]; if(!atts.length)return '';
   const items=atts.map(a=>{
     if(isImgAtt(a)) return `<div class="comm-att-img"><img src="${a.url}" alt="${esc(a.name||'')}" loading="lazy"></div>`;
-    return `<a class="comm-att-file" href="${a.url}" target="_blank" rel="noopener" download><span>${ICO.file}</span><span class="an">${esc(a.name||'첨부파일')}</span><span class="dl">내려받기 ↓</span></a>`;
+    return `<a class="comm-att-file" ${attLinkAttrs(a)} onclick="attTapNote()"><span>${ICO.file}</span><span class="an">${esc(a.name||'첨부파일')}</span><span class="dl">내려받기 ↓</span></a>`;
   }).join('');
   return `<div class="comm-atts"><div class="comm-atts-h">${ICO.clip} 첨부파일 ${atts.length}개</div>${items}</div>`;
 }
@@ -8177,7 +8196,7 @@ function renderFiles(){
         <div class="file-meta">${esc(fileExt(a.name||a.url))}${a.size?' · '+fmtSize(a.size):''}${canSeeDl(p)?` · ⬇ ${dn}명`:''}</div>
         <div class="file-post">${esc((p.title||'놀이').replace(/^#/,''))} · ${esc(au.name||'선생님')}</div>
       </div>
-      <a class="file-dl" href="${a.url}" target="_blank" rel="noopener" download="${esc(a.name||'')}" title="내려받기" onclick="event.stopPropagation();recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${it.ai})">${DL}</a>`;
+      <a class="file-dl" ${attLinkAttrs(a)} title="내려받기" onclick="event.stopPropagation();attTapNote();recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${it.ai})">${DL}</a>`;
     box.appendChild(el);
   });
 }
