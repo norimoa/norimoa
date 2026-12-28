@@ -795,8 +795,15 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .markers{position:absolute;inset:0}
   .marker{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;padding:0;font-family:inherit;
     background:#dd5b8d;color:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);
-    display:grid;place-items:center;font-size:15px;font-weight:700;cursor:pointer;touch-action:none;z-index:5;pointer-events:auto}
+    display:grid;place-items:center;font-size:15px;font-weight:700;cursor:pointer;touch-action:none;z-index:7;pointer-events:auto}   /* 사진 오른쪽 아래 버튼(사진 편집·환경구성)보다 위: 그 자리로 끌어다 놓아도 다시 잡을 수 있게 */
   .marker.pulse{animation:pulse 1.5s infinite}
+  /* 구매 링크 추가 직후: 동그라미 바로 밑 분홍 말풍선 (한 번 끌면 사라짐) */
+  .spot-tip{position:absolute;left:50%;top:calc(100% + 11px);transform:translateX(-50%);background:#dd5b8d;color:#fff;
+    font-size:12.5px;font-weight:700;line-height:1;padding:8px 11px;border-radius:10px;white-space:nowrap;
+    box-shadow:0 3px 10px rgba(0,0,0,.3);cursor:grab;animation:spotTipIn .2s ease-out}
+  .spot-tip::before{content:'';position:absolute;left:50%;top:-6px;transform:translateX(-50%);
+    border:6px solid transparent;border-top:0;border-bottom-color:#dd5b8d}
+  @keyframes spotTipIn{from{opacity:0;transform:translate(-50%,-5px)}to{opacity:1;transform:translate(-50%,0)}}
   @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(221,91,141,.55)}70%{box-shadow:0 0 0 13px rgba(221,91,141,0)}100%{box-shadow:0 0 0 0 rgba(221,91,141,0)}}
   .spot-form{position:absolute;transform:translateY(10px);z-index:9;background:#fff;border-radius:12px;
     box-shadow:0 10px 30px rgba(0,0,0,.28);padding:12px;width:230px;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
@@ -878,7 +885,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .ei-photo .ei-no{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;font-weight:700;border-radius:7px;padding:1px 8px}
   .ei-photo .ei-marker{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;
     background:#dd5b8d;color:#fff;border:2px solid #fff;box-shadow:0 2px 7px rgba(0,0,0,.4);display:grid;place-items:center;
-    font-size:12px;font-weight:700;cursor:grab;touch-action:none;z-index:4}
+    font-size:12px;font-weight:700;cursor:grab;touch-action:none;z-index:7}
   .ei-photo .ei-marker.drag{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
   .espot-no{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#dd5b8d;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
   .espot-hint{font-size:12px;color:var(--coral-tx);margin:8px 0 6px;background:#fff7f9;border:1px dashed #f3d3ce;border-radius:9px;padding:7px 10px}
@@ -4920,6 +4927,7 @@ async function recordDownload(url, postId, ai){
 
 /* ===== 놀이 수정 ===== */
 let _editPost=null, _editImages=null, _editBaseline=null;
+let _eiHintSpot=null;   // 방금 '구매 링크 추가'로 만든 동그라미 (끌기 전까지 말풍선 표시)
 // 수정 화면의 현재 상태를 문자열로 요약 (열었을 때와 비교해 '바뀐 게 있는지' 판단)
 function editStateSignature(){
   try{
@@ -5137,7 +5145,8 @@ function renderEditImages(){
         <div class="espot-mall-auto">${mallHintHTML(s.url,s.mall)}</div>
         <div class="espot-sug name-sug"></div>
       </div>`).join('');
-    const markersHtml=im.spots.map((s,si)=>`<span class="ei-marker" data-i="${idx}" data-s="${si}" style="left:${s.x==null?50:s.x}%;top:${s.y==null?50:s.y}%">${si+1}</span>`).join('');
+    const hasTip=im.spots.includes(_eiHintSpot);
+    const markersHtml=im.spots.map((s,si)=>`<span class="ei-marker${s===_eiHintSpot?' hint':''}" data-i="${idx}" data-s="${si}" style="left:${s.x==null?50:s.x}%;top:${s.y==null?50:s.y}%">${si+1}${s===_eiHintSpot?SPOT_TIP:''}</span>`).join('');
     const card=document.createElement('div');card.className='photo-card edit-img mob-simple';card.dataset.i=idx;
     card.innerHTML=`
       <div class="photo-head">
@@ -5163,7 +5172,7 @@ function renderEditImages(){
         <button type="button" class="fmt-size-btn fmt-color-btn" onmousedown="event.preventDefault()" onclick="openColorPalette(this)" title="글씨 색상"><span class="fmt-color-dot"></span> <span class="cv">▾</span></button>
       </div>
       <div class="photo-desc ecap rich" contenteditable="true" data-i="${idx}" data-ph="이 사진 설명">${marksToRich(im.desc||'')}</div>
-      ${im.spots.length?'<div class="espot-hint">'+ICO_CART+' 사진 위 <b>핑크 동그라미를 드래그</b>해 상품 위치를 지정하세요</div>':''}
+      ${(im.spots.length&&!hasTip)?'<div class="espot-hint">'+ICO_CART+' 사진 위 <b>핑크 동그라미를 드래그</b>해 상품 위치를 지정하세요</div>':''}
       <div class="espots">${spotsHtml}</div>`;
     box.appendChild(card);
   });
@@ -5199,24 +5208,29 @@ function renderEditImages(){
   renderWritePhotoStrip();   // 위쪽 사진 줄도 함께 갱신
   if(scroller) scroller.scrollTop=keepTop;
   box.querySelectorAll('.addspot2').forEach(b=>b.onclick=()=>{
-    const im=_editImages[+b.dataset.i]; const n=im.spots.length;
-    im.spots.push({x:35+(n%4)*12, y:35+(Math.floor(n/4)%3)*14, name:'',mall:'',url:''}); // 새 동그라미가 겹치지 않게 살짝 어긋나게
+    const im=_editImages[+b.dataset.i], pe=b.closest('.photo-card').querySelector('.ei-photo'); const pos=newSpotPos(im.spots.length, pe?pe.getBoundingClientRect().height:0);   // 새 동그라미가 겹치지 않게 살짝 어긋나게
+    const sp={x:pos.x, y:pos.y, name:'',mall:'',url:''};
+    im.spots.push(sp); _eiHintSpot=sp;   // 안내는 아래 문구 대신 동그라미 밑 분홍 말풍선으로
     renderEditImages();
-    toast('사진 위 핑크 동그라미를 드래그해 위치를 정해주세요');
+    revealSpotTip($('#writeImages .ei-marker.hint'));
   });
 }
 /* 수정 화면: 상품 태그 동그라미를 사진 위에서 드래그해 위치 지정 */
 function enableEiMarkerDrag(m){
   const i=+m.dataset.i, si=+m.dataset.s, wrap=m.parentElement;
-  let dragging=false;
+  let dragging=false, ox=0, oy=0, sx=0, sy=0;
   const move=e=>{
     const r=wrap.getBoundingClientRect(); if(!r.width||!r.height)return;
-    let x=(e.clientX-r.left)/r.width*100, y=(e.clientY-r.top)/r.height*100;
+    if(Math.abs(e.clientX-sx)>4||Math.abs(e.clientY-sy)>4){   // 한 번 끌면 말풍선은 사라짐
+      const t=m.querySelector('.spot-tip'); if(t){ t.remove(); m.classList.remove('hint'); _eiHintSpot=null; } }
+    let x=(e.clientX-ox-r.left)/r.width*100, y=(e.clientY-oy-r.top)/r.height*100;
     x=Math.max(3,Math.min(97,x)); y=Math.max(3,Math.min(97,y));
     if(_editImages[i]&&_editImages[i].spots[si]){ _editImages[i].spots[si].x=x; _editImages[i].spots[si].y=y; }
     m.style.left=x+'%'; m.style.top=y+'%';
   };
-  m.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); dragging=true; m.classList.add('drag'); try{m.setPointerCapture(e.pointerId);}catch(_){}} );
+  m.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); dragging=true;
+    const mr=m.getBoundingClientRect(); sx=e.clientX; sy=e.clientY; ox=e.clientX-(mr.left+mr.width/2); oy=e.clientY-(mr.top+mr.height/2);   // 말풍선을 잡고 끌어도 동그라미가 튀지 않게
+    m.classList.add('drag'); try{m.setPointerCapture(e.pointerId);}catch(_){}} );
   m.addEventListener('pointermove',e=>{ if(!dragging)return; e.stopPropagation(); move(e); });
   const end=e=>{ if(!dragging)return; dragging=false; m.classList.remove('drag'); e.stopPropagation(); try{m.releasePointerCapture(e.pointerId);}catch(_){}} ;
   m.addEventListener('pointerup',end);
@@ -8997,7 +9011,7 @@ function buildPhotoCard(ph, skipDetect){
   const mzChk=card.querySelector('.mzon'); mzChk.checked=ph.mosaicOn!==false;
   mzChk.onchange=e=>{ph.mosaicOn=e.target.checked;renderCanvasP(ph);};
   const envChk=card.querySelector('.envon'); if(envChk){ envChk.checked=ph.env===true; envChk.onchange=e=>{ph.env=e.target.checked;markDirty();}; }
-  ph.addBtn.onclick=()=>toggleAddSpotP(ph);
+  ph.addBtn.onclick=()=>addSpotP(ph);
   card.querySelector('.delphoto').onclick=()=>removePhoto(ph);
   // 회전 / 자르기
   ph.cropBar=card.querySelector('.crop-bar');
@@ -9050,11 +9064,6 @@ function buildPhotoCard(ph, skipDetect){
       if(w>12&&h>12)ph.boxes.push({x,y,w,h,on:true});
     }
     ph.drag=null;renderCanvasP(ph);});
-  // 구매표시 추가 모드: 빈 곳 클릭으로 배치
-  ph.layer.addEventListener('click',e=>{if(!ph.addSpotMode)return;
-    const r=ph.layer.getBoundingClientRect();
-    ph.spots.push({x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,name:'',mall:'',url:''});
-    setAddSpot(ph,false);renderSpotsP(ph);openSpotFormP(ph,ph.spots.length-1);});
   renderCanvasP(ph);
   if(skipDetect){ if(ph.status){ if(ph.spots&&ph.spots.length) ph.status.innerHTML=ICO_CART+' 구매 링크가 있는 사진이에요'; else ph.status.textContent='임시저장에서 불러온 사진이에요'; } }
   else{ runDetectP(ph); ph.spots=[]; } // 새 사진만 자동 인식 + 구매표시 초기화 (복원 사진은 저장된 값 유지)
@@ -9904,22 +9913,44 @@ function ieApply(){
   if(url && _ie.onApply)_ie.onApply(url);
   closeImgEdit(); toast('사진을 수정했어요');
 }
-function toggleAddSpotP(ph){setAddSpot(ph,!ph.addSpotMode);}
-function setAddSpot(ph,on){ph.addSpotMode=on;
-  ph.layer.style.pointerEvents=on?'auto':'none';ph.layer.style.cursor=on?'pointer':'default';
-  if(on) ph.addBtn.innerHTML=ICO_TAP+' 사진에서 위치를 클릭하세요'; else ph.addBtn.textContent='＋ 구매 링크 추가';
+/* '＋ 구매 링크 추가': 사진 위에 분홍 동그라미가 바로 생기고, 그 밑 말풍선이 끌어서 옮기라고 알려줌 */
+const SPOT_TIP='<span class="spot-tip">상품 위치로 드래그하세요</span>';
+function newSpotPos(n,h){   // 여러 개를 이어 추가해도 겹치지 않게 · 납작한 사진에서는 말풍선이 사진 밖으로 나가지 않게 위쪽으로
+  const xs=[50,32,68,41,59], ys=[42,26,56]; let y=ys[Math.floor(n/5)%3];
+  if(h>0) y=Math.max(Math.min(y,(h-62)/h*100), Math.min(50,17/h*100));
+  return {x:xs[n%5], y};
+}
+function revealSpotTip(m){   // 동그라미·말풍선이 화면 밖이면 보이는 곳까지만 스크롤
+  if(!m) return;
+  const box=m.closest('.up-body'); if(!box) return;
+  const t=m.querySelector('.spot-tip')||m, br=box.getBoundingClientRect();
+  const top=m.getBoundingClientRect().top-16, bottom=t.getBoundingClientRect().bottom+16;
+  const dy = top<br.top ? top-br.top : (bottom>br.bottom ? Math.min(bottom-br.bottom, top-br.top) : 0);
+  if(dy){ try{ box.scrollBy({top:dy,behavior:'smooth'}); }catch(e){ box.scrollTop+=dy; } }
+}
+function addSpotP(ph){
+  closeSpotForm();
+  const pos=newSpotPos(ph.spots.length, ph.layer.getBoundingClientRect().height), s={x:pos.x,y:pos.y,name:'',mall:'',url:''};
+  ph.spots.push(s); ph._hintSpot=s;
+  renderSpotsP(ph); revealSpotTip(ph.layer.querySelector('.marker.hint'));
 }
 function renderSpotsP(ph){
   ph.layer.querySelectorAll('.marker').forEach(el=>el.remove());
-  ph.spots.forEach((s,i)=>{const m=document.createElement('div');m.className='marker filled'+(s.name?'':' pulse');
-    m.style.left=s.x+'%';m.style.top=s.y+'%';m.textContent='＋';let sx,sy,moved;
-    m.addEventListener('pointerdown',e=>{e.stopPropagation();moved=false;sx=e.clientX;sy=e.clientY;m.setPointerCapture(e.pointerId);});
+  ph.spots.forEach((s,i)=>{const m=document.createElement('div');const hint=ph._hintSpot===s;
+    m.className='marker filled'+(s.name?'':' pulse')+(hint?' hint':'');
+    m.style.left=s.x+'%';m.style.top=s.y+'%';m.textContent='＋';if(hint)m.insertAdjacentHTML('beforeend',SPOT_TIP);
+    let sx,sy,moved,ox=0,oy=0;
+    const dropTip=()=>{const t=m.querySelector('.spot-tip');if(t)t.remove();m.classList.remove('hint');};
+    m.addEventListener('pointerdown',e=>{e.stopPropagation();moved=false;sx=e.clientX;sy=e.clientY;
+      const mr=m.getBoundingClientRect();ox=e.clientX-(mr.left+mr.width/2);oy=e.clientY-(mr.top+mr.height/2);   // 말풍선을 잡고 끌어도 동그라미가 튀지 않게
+      m.setPointerCapture(e.pointerId);});
     m.addEventListener('pointermove',e=>{if(!m.hasPointerCapture(e.pointerId))return;
-      if(Math.abs(e.clientX-sx)>4||Math.abs(e.clientY-sy)>4)moved=true;
+      if(Math.abs(e.clientX-sx)>4||Math.abs(e.clientY-sy)>4){moved=true;dropTip();}
       const r=ph.layer.getBoundingClientRect();
-      s.x=Math.min(96,Math.max(4,(e.clientX-r.left)/r.width*100));s.y=Math.min(94,Math.max(4,(e.clientY-r.top)/r.height*100));
+      s.x=Math.min(96,Math.max(4,(e.clientX-ox-r.left)/r.width*100));s.y=Math.min(94,Math.max(4,(e.clientY-oy-r.top)/r.height*100));
       m.style.left=s.x+'%';m.style.top=s.y+'%';});
-    m.addEventListener('pointerup',()=>{if(!moved)openSpotFormP(ph,i);});
+    m.addEventListener('pointerup',()=>{const fresh=ph._hintSpot===s;   // 방금 추가한 동그라미는 자리를 잡고 손을 떼면 바로 이름·링크 입력창
+      if(!moved||fresh){ph._hintSpot=null;dropTip();openSpotFormP(ph,i);}});
     ph.layer.appendChild(m);});
 }
 /* 구매처는 따로 적지 않고, 구매 링크 주소를 보고 알아냄.
