@@ -1482,6 +1482,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .ph-hash{margin-top:8px;font-size:15px;color:#8a8a92;line-height:1.6}
   .ph-hash .htag{color:var(--coral-tx);font-weight:600}
   .ph-hash-in{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:15px}   /* 글 내용 박스 안 해시태그 */
+  .ph-hash-end{margin-top:18px;font-size:15px;line-height:1.75;overflow-wrap:anywhere}
+  .ph-hash-end .htag{display:inline-block;max-width:100%}   /* '#'만 줄 끝에 남지 않게 태그 하나를 통째로 다음 줄로 */   /* 해시태그 목록: 놀이 사진이 다 나온 바로 뒤(첨부·참고 출처·구매링크보다 앞) */
   .engage-box{background:var(--pink-bg);border-radius:14px 14px 0 0;padding:12px 18px;margin:4px 0 0}  /* 연분홍 참여 박스 — 아래 글내용 박스와 붙음 */
   .engage-box.engage-box-solo{border-radius:14px 14px 0 0;margin:12px 0 0}   /* 댓글창 위 참여 박스: 아래 댓글창과 붙도록 (아래 모서리 각지게, 아래 여백 0) */
   /* 참여 박스(핑크) 바로 아래 댓글 영역: 본문처럼 흰 테두리 박스로 만들어 핑크박스에 붙임 */
@@ -4121,8 +4123,8 @@ async function saveUserData(){
   if(!(SB && authUser))return;
   const data={
     saved: savedPosts.map(p=>p.id).filter(Boolean),
-    upFolders: customUpload.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null})),
-    savFolders: customSaved.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null})),
+    upFolders: customUpload.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null, ...(f.list?{list:1}:{})})),
+    savFolders: customSaved.map(f=>({name:f.name, ids:f.posts.map(p=>p.id).filter(Boolean), cover:f.cover||null, ...(f.list?{list:1}:{})})),
     notifSeen: _notifSeenTs||notifSeen(),
     folderTip: folderTipSeen()?1:0
   };
@@ -4146,8 +4148,8 @@ async function loadUserData(){
   if(!data)return;
   const map={}; allPosts().forEach(p=>{ if(p.id)map[p.id]=p; });
   savedPosts=(data.saved||[]).map(id=>map[id]).filter(Boolean);
-  customUpload=(data.upFolders||[]).map(f=>({id:'f'+(_folderSeq++), name:f.name, posts:(f.ids||[]).map(id=>map[id]).filter(Boolean), cover:f.cover||null}));
-  customSaved=(data.savFolders||[]).map(f=>({id:'f'+(_folderSeq++), name:f.name, posts:(f.ids||[]).map(id=>map[id]).filter(Boolean), cover:f.cover||null}));
+  customUpload=(data.upFolders||[]).map(f=>({id:'f'+(_folderSeq++), name:f.name, posts:(f.ids||[]).map(id=>map[id]).filter(Boolean), cover:f.cover||null, list:!!f.list}));
+  customSaved=(data.savFolders||[]).map(f=>({id:'f'+(_folderSeq++), name:f.name, posts:(f.ids||[]).map(id=>map[id]).filter(Boolean), cover:f.cover||null, list:!!f.list}));
   if($('#v-my')&&$('#v-my').classList.contains('on'))renderMyPage();
 }
 /* ===== 진짜 팔로우 (Supabase) ===== */
@@ -4747,10 +4749,11 @@ function renderPostPage(p){
     </div>
     ${tripTableHTML(p.desc)}
     ${postFlowCardHTML(p)}
-    <div class="card post-detail-body${body15(p)?' fs15':''}">${linkifyTags(parseTrip(p.desc).body,p.tags)}${hashLine?`<div class="ph-hash ph-hash-in">${linkifyTags(hashLine,p.tags)}</div>`:''}</div>
+    <div class="card post-detail-body${body15(p)?' fs15':''}">${linkifyTags(parseTrip(p.desc).body,p.tags)}</div>
     <div class="pd-sec">
       <div class="pf-stack">${photos}</div>
     </div>
+    ${hashLine?`<div class="ph-hash ph-hash-end">${linkifyTags(hashLine,p.tags)}</div>`:''}
     ${(p.attachments&&p.attachments.length)?`<div class="pd-sec"><h4><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:4px"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>첨부파일</h4><div class="attach-list">${p.attachments.map((a,ai)=>`<a class="attach-chip" ${attLinkAttrs(a)} onclick="attTapNote();recordDownload('${(a.url||'').replace(/'/g,"\\'")}','${p.id||''}',${ai})"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:3px;flex:0 0 auto"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg><b>${esc(a.name)}</b><span>${fmtSize(a.size)}${canSeeDl(p)?` · ⬇ <b id="dln-${ai}">${(window._dlCounts&&window._dlCounts[a.url])||0}</b>명`:''}</span></a>`).join('')}</div></div>`:''}
     ${refsHTML(p)}
     <div id="commBacklinks"></div>
@@ -5689,7 +5692,7 @@ function openCustomFolder(ctx, id){   // 편집 가능 (드래그 순서변경 �
         const it=f.posts.splice(_dragFrom,1)[0];f.posts.splice(idx,0,it);_dragFrom=null;openCustomFolder(ctx,id);renderMyFolders();saveUserData();});
       g.appendChild(el);
     });
-  }, {ctx,id});
+  }, {ctx,id}, {get:()=>!!f.list, set:v=>{ f.list=!!v; saveUserData(); }});
   open_('folderOverlay', ()=>openCustomFolder(ctx, id));
 }
 /* 폴더 썸네일 고르기 */
@@ -10831,9 +10834,14 @@ function folderPhotoOf(n, host){
       if(im.img) return im.img; } }catch(e){} }
   const p=folderNodePost(n,host); return p?coverOf(p):''; }
 let _flowDragIdx=null;
-function fillFolderFlowOrList(posts, listFiller, dragInfo){
+/* pref(내 폴더에서만 전달): 작성자가 '전체를 목록으로 보기'로 바꾸면 그 폴더는 앞으로 계속 목록으로 열림(폴더마다 기억 · 계정에 저장) */
+function fillFolderFlowOrList(posts, listFiller, dragInfo, pref){
   const g=$('#folderPosts'); if(!g)return; g.innerHTML='';
   const flows=folderFlows(posts);
+  const showList=()=>{ g.innerHTML=''; listFiller(g);
+    const back=document.createElement('button'); back.type='button'; back.className='fa-btn folder-flow-back'; back.style.marginTop='8px'; back.textContent='흐름 도식으로 보기';
+    back.onclick=()=>{ if(pref){ pref.set(false); toast('앞으로 이 폴더는 흐름 도식으로 보여요'); } fillFolderFlowOrList(posts,listFiller,dragInfo,pref); }; g.appendChild(back); };
+  if(flows.length && pref && pref.get()){ showList(); return; }
   if(flows.length){
     // 1) 폴더 안 놀이흐름 도식들 — 세로로 위에서 아래로 나열
     const mem=new Set();
@@ -10865,9 +10873,7 @@ function fillFolderFlowOrList(posts, listFiller, dragInfo){
     if(canDrag){ const hint=document.createElement('div'); hint.className='fa-hint'; hint.style.cssText='display:block;margin:2px 0 8px'; hint.textContent='↕ 흐름 카드를 드래그하면 순서를 바꿀 수 있어요'; g.insertBefore(hint, g.firstChild); }
     // 3) 관리(순서변경·빼기)가 필요하면 목록으로 전환
     const tg=document.createElement('button'); tg.type='button'; tg.className='fa-btn folder-flow-toggle'; tg.innerHTML=LIST_ICO+' 전체를 목록으로 보기';
-    tg.onclick=()=>{ g.innerHTML=''; listFiller(g);
-      const back=document.createElement('button'); back.type='button'; back.className='fa-btn'; back.style.marginTop='8px'; back.textContent='흐름 도식으로 보기';
-      back.onclick=()=>fillFolderFlowOrList(posts,listFiller,dragInfo); g.appendChild(back); };
+    tg.onclick=()=>{ if(pref){ pref.set(true); toast('앞으로 이 폴더는 목록으로 보여요'); } showList(); };
     g.appendChild(tg);
   } else { listFiller(g); }
 }
