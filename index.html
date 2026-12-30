@@ -1563,6 +1563,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .pa-btn.like .hi{display:inline-flex;cursor:pointer}
   .pa-btn.like b{cursor:pointer}
   .pa-btn.like b:hover{text-decoration:underline}
+  .pa-btn.like.tap-all b:hover{text-decoration:none}   /* 목록을 볼 수 없는 사람에게는 숫자도 그냥 좋아요 버튼 */
   .pa-btn.like.on{color:#e0355f}
   .pa-btn.on{color:var(--coral-tx)}
   /* 아이콘 전용 액션 버튼 (저장·공유·수정·삭제) */
@@ -4815,16 +4816,23 @@ function renderPostActions(){
 function renderPostEngage(){
   const p=_currentPost; if(!p)return;
   const saved=isSaved(p);
+  // 하트 옆 숫자를 눌러 '좋아요한 사람' 목록을 보는 것은 작성자·관리자만. 그 밖의 사람은 하트·숫자 어디를 눌러도 좋아요
+  //  (숫자가 잘못 눌려 목록이 뜨는 일이 많아서)
+  const likeBtn = canSeeLikers(p)
+    ? `<span class="pa-btn like ${p.liked?'on':''}"><span class="hi" onclick="togglePostLike()" title="좋아요">${ICO.heart(p.liked)}</span> <b onclick="openLikers()" title="좋아요한 사람 보기">${(p.like||0).toLocaleString()}</b></span>`
+    : `<span class="pa-btn like tap-all ${p.liked?'on':''}" onclick="togglePostLike()" title="좋아요"><span class="hi">${ICO.heart(p.liked)}</span> <b>${(p.like||0).toLocaleString()}</b></span>`;
   const html=`
-    <span class="pa-btn like ${p.liked?'on':''}"><span class="hi" onclick="togglePostLike()" title="좋아요">${ICO.heart(p.liked)}</span> <b onclick="openLikers()" title="좋아요한 사람 보기">${(p.like||0).toLocaleString()}</b></span>
+    ${likeBtn}
     <button class="pa-btn stat" title="댓글 보기" onclick="var c=document.getElementById('cmtList');if(c)c.scrollIntoView({behavior:'smooth',block:'center'})">${ICO.comment} <b>${(p.cmt||0).toLocaleString()}</b></button>
     <button class="pa-btn save ${saved?'on':''}" onclick="togglePostSave()" title="${saved?'저장됨':'저장'}">${ICO.bookmark(saved)} <b>${(p.saves||0).toLocaleString()}</b></button>
     <button class="pa-btn share" onclick="sharePost()" title="공유">${ICO.share}</button>`;
   document.querySelectorAll('.ph-engage').forEach(box=>box.innerHTML=html);   // 위·아래 참여 박스 모두 채움
   document.querySelectorAll('.ph-views').forEach(el=>el.textContent=(p.views||'0'));
 }
+function canSeeLikers(p){ return canEdit(p); }   // 작성자 본인, 또는 관리자
 function openLikers(){
   const p=_currentPost; if(!p)return;
+  if(!canSeeLikers(p)){ togglePostLike(); return; }
   if(!(SB && p.db)){ toast('데모 글에서는 볼 수 없어요'); return; }
   if(!(p.like>0)){ toast('아직 좋아요한 사람이 없어요'); return; }
   renderLikers(); open_('likersOverlay');
