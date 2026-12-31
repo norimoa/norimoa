@@ -1588,6 +1588,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .htag{color:var(--coral-tx);cursor:pointer;font-weight:700}
   .htag:hover{text-decoration:underline}
   .pd-sec{margin-top:24px}
+  .pd-sec.no-body{margin-top:0}   /* 본문 없는 글: 위 상자(작성자·흐름)의 아래 여백(14px)만 두고 바로 사진 */
   .pd-sec>h4{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .pd-sec>h4 .hint{font-weight:400;color:var(--sub);font-size:12px}
   .pd-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -4730,6 +4731,8 @@ function renderPostPage(p){
   }).join('');
   $('#ptMini').textContent=backLabel();   // '뒤로' 옆에 돌아갈 이전 화면 이름
   const hashLine=(p.tags||[]).map(x=>'#'+noSpace(x)).join(' ');
+  // 본문을 쓰지 않은 글: 빈 본문 상자를 그리지 않고, 작성자 상자 바로 아래에 사진이 이어지게
+  const bodyText=parseTrip(p.desc).body, hasBody=!!stripFmt(bodyText).replace(/\s/g,'');
   $('#postBody').innerHTML=`
     <div class="post-hero">
       ${p.priv?`<div class="priv-line"><span class="priv-badge">${LOCK_ICO}${isMinePost(p)?'나만 보기':'비공개 글 · 작성자와 관리자만 보여요'}</span>${(!isMinePost(p)&&p.db&&isAdmin())?'<button type="button" class="priv-off" onclick="adminUnprivatePost()">나만 보기 해제</button>':''}</div>`:''}
@@ -4750,8 +4753,8 @@ function renderPostPage(p){
     </div>
     ${tripTableHTML(p.desc)}
     ${postFlowCardHTML(p)}
-    <div class="card post-detail-body${body15(p)?' fs15':''}">${linkifyTags(parseTrip(p.desc).body,p.tags)}</div>
-    <div class="pd-sec">
+    ${hasBody?`<div class="card post-detail-body${body15(p)?' fs15':''}">${linkifyTags(bodyText,p.tags)}</div>`:''}
+    <div class="pd-sec${hasBody?'':' no-body'}">
       <div class="pf-stack">${photos}</div>
     </div>
     ${hashLine?`<div class="ph-hash ph-hash-end">${linkifyTags(hashLine,p.tags)}</div>`:''}
