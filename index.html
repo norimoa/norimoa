@@ -1096,6 +1096,8 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .env-tile img{width:100%;height:100%;object-fit:cover;display:block}
   .env-tile .env-title{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 9px;color:#fff;font-weight:700;font-size:13px;
     background:linear-gradient(transparent,rgba(0,0,0,.72));word-break:break-word;line-height:1.35}
+  .env-tile .env-title .et-t{display:block}
+  .env-tile .env-title .et-by{display:block;margin-top:2px;font-size:11.5px;font-weight:500;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 글 제목 아래 작성자 이름 */
   @media(max-width:640px){ .env-grid{grid-template-columns:repeat(2,1fr)} }
   .espot-del{border:none;background:#f2f2f5;color:#c33;border-radius:8px;width:30px;height:32px;font-size:12px}
   .addspot2{margin-top:8px}
@@ -1581,6 +1583,24 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .author-card .ac-actions{margin-left:12px;display:flex;gap:8px;flex:0 0 auto}
   .author-card .av{width:44px;height:44px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;flex:0 0 auto}
   .author-card b{font-size:15px}.author-card small{display:block;color:var(--sub);font-size:12.5px}
+  /* 좁은 화면에서 닉네임이 한 글자씩 세로로 꺾이지 않게: 이름·소속은 한 줄로(길면 …), 아주 좁으면 여백·버튼을 조금 줄임 */
+  .author-card .ac-who > div:last-child{min-width:0}
+  .author-card .ac-who b{display:block}
+  .author-card .ac-who b,.author-card .ac-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  @media(max-width:380px){
+    .author-card{gap:8px;padding:12px}
+    .author-card .ac-who{gap:9px}
+    .author-card .av{width:38px;height:38px}
+    .author-card .ac-date{font-size:11.5px}
+    .author-card .ac-actions{margin-left:0;gap:6px}
+    .author-card .ac-actions .pa-ico{width:34px;height:34px}
+  }
+  @media(max-width:340px){
+    .author-card{gap:6px;padding:12px 10px}
+    .author-card .ac-who{gap:8px}
+    .author-card .av{width:36px;height:36px}
+    .author-card .ac-actions .pa-ico{width:32px;height:32px}
+  }
   .ph-meta .pm-views{display:inline-flex;align-items:center;gap:5px}
   .ph-meta .pm-views svg{width:16px;height:16px}
   .post-detail-body{padding:20px;font-size:16.5px;line-height:1.95;color:#3a352f;white-space:pre-wrap;margin:0 0 14px;border-top-left-radius:0;border-top-right-radius:0}   /* 위 핑크 박스와 붙게 */
@@ -8172,7 +8192,8 @@ function renderEnv(){
   tiles.forEach(t=>{
     const el=document.createElement('div'); el.className='env-tile';
     el.onclick=()=>openPost(t.post);
-    el.innerHTML=`<img src="${t.thumb||t.img}" alt="" loading="lazy" decoding="async"><div class="env-title">${esc(t.title)}</div>`;
+    const _au=authorOf(t.post), _by=(_au&&_au.name)||'';
+    el.innerHTML=`<img src="${t.thumb||t.img}" alt="" loading="lazy" decoding="async"><div class="env-title"><span class="et-t">${esc(t.title)}</span>${_by?`<span class="et-by">${esc(_by)}</span>`:''}</div>`;
     box.appendChild(el);
   });
 }
