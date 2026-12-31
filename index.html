@@ -7317,7 +7317,12 @@ function renderBrowseFeed(keep){
       const hay=dePlay(p.title+' '+p.desc+' '+(p.tags||[]).join(' ')+' '+(p.categories||[]).join(' ')+' '+(p.age&&p.age!=='선택 안함'?p.age:'')+' '+((a&&a.name)||'')+' '+spotNamesOf(p));   // 구매링크에 적은 물품 이름도 검색됨
       return forms.some(f=>f&&hay.includes(f));});}
   // 카테고리 선택·해시태그 검색 시엔 인기순(좋아요·저장·조회 많은 순)으로 정렬
-  if(browseFilter||browseExtra.length||q){ list=list.slice().sort((a,b)=>popScore(b)-popScore(a)); }
+  //  + 키워드 검색이면 '제목'에 그 낱말이 들어간 글을 먼저(그 안에서 인기순), 내용·태그 등에만 들어간 글은 그 아래(인기순)
+  if(browseFilter||browseExtra.length||q){
+    const _tf=q?synForms(q):[];
+    const _inTitle=p=>{ const t=dePlay(String((p&&p.title)||'')); return _tf.some(f=>f&&t.includes(f)); };
+    list=list.map(p=>({p, t:(q&&_inTitle(p))?0:1, s:popScore(p)})).sort((a,b)=>a.t-b.t||b.s-a.s).map(x=>x.p);
+  }
   window._browse=list;
   if(browseLabels().length||q||window._mbRel){ try{ renderSideBoxes(); }catch(e){} }   // 위쪽 카드 줄: 좁혀 보는 중엔 관련 환경구성·상품만, 풀면 평소대로
   try{ syncSideCatSel(); }catch(e){}
