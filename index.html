@@ -1097,7 +1097,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .env-tile .env-title{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 9px;color:#fff;font-weight:700;font-size:13px;
     background:linear-gradient(transparent,rgba(0,0,0,.72));word-break:break-word;line-height:1.35}
   .env-tile .env-title .et-t{display:block}
-  .env-tile .env-title .et-by{display:block;margin-top:2px;font-size:11.5px;font-weight:500;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 글 제목 아래 작성자 이름 */
+  .env-tile .env-title .et-by{display:block;margin-bottom:2px;font-size:11.5px;font-weight:500;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 작성자 이름 먼저, 그 다음 줄에 글 제목 */
   @media(max-width:640px){ .env-grid{grid-template-columns:repeat(2,1fr)} }
   .espot-del{border:none;background:#f2f2f5;color:#c33;border-radius:8px;width:30px;height:32px;font-size:12px}
   .addspot2{margin-top:8px}
@@ -8193,7 +8193,7 @@ function renderEnv(){
     const el=document.createElement('div'); el.className='env-tile';
     el.onclick=()=>openPost(t.post);
     const _au=authorOf(t.post), _by=(_au&&_au.name)||'';
-    el.innerHTML=`<img src="${t.thumb||t.img}" alt="" loading="lazy" decoding="async"><div class="env-title"><span class="et-t">${esc(t.title)}</span>${_by?`<span class="et-by">${esc(_by)}</span>`:''}</div>`;
+    el.innerHTML=`<img src="${t.thumb||t.img}" alt="" loading="lazy" decoding="async"><div class="env-title">${_by?`<span class="et-by">${esc(_by)}</span>`:''}<span class="et-t">${esc(t.title)}</span></div>`;
     box.appendChild(el);
   });
 }
