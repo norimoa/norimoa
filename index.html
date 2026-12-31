@@ -8684,7 +8684,8 @@ function go(v, rs){
   if(v==='trip'){ if(rs){ _tpCat=rs.tcat||TRIP_CATS[0]; _tpSub=rs.tsub||''; const ts=$('#tripSearch'); if(ts)ts.value=rs.tq||''; } renderTrip(); }
   syncBrowseSide();
   // 새로고침 시 복원할 수 있게 현재 페이지 기억 (상세/프로필처럼 대상이 필요한 화면은 제외)
-  try{ if(['browse','sub','my','comm','env','files','about','privacy','terms'].includes(v)) localStorage.setItem('nolimoa_view', v); }catch(e){}
+  //  → 이 탭(앱을 켜 둔 동안)에만 기억: 앱을 껐다가 새로 열면 항상 둘러보기부터 시작
+  try{ if(['browse','sub','my','comm','env','files','about','privacy','terms'].includes(v)) sessionStorage.setItem('nolimoa_view', v); }catch(e){}
 }
 /* 주소에 #about / #privacy / #terms 로 들어오면 바로 그 페이지를 연다 (구글 OAuth 검증·공유 링크용) */
 function openHashView(){
@@ -8694,7 +8695,8 @@ function openHashView(){
 }
 window.addEventListener('hashchange',()=>{ openHashView(); });
 function restoreLastView(){
-  let v=null; try{ v=localStorage.getItem('nolimoa_view'); }catch(e){}
+  let v=null; try{ v=sessionStorage.getItem('nolimoa_view'); }catch(e){}
+  try{ localStorage.removeItem('nolimoa_view'); }catch(e){}   // 예전 방식(앱을 꺼도 남던 기록)은 지움 → 새로 열었는데 마이페이지가 뜨던 문제
   if(!v || v==='browse') return;
   if(!['sub','my','comm','env','files','about','privacy','terms'].includes(v)) return;
   if(v==='comm' && isGuest()) return; // 커뮤니티는 로그인 상태에서만
