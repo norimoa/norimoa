@@ -1082,6 +1082,22 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .name-sug{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .name-sug:empty{display:none}
   .espot-sug{grid-column:2 / -1;margin:-1px 0 5px 2px}
+  /* 많이 쓰는 상품에서 고르기 */
+  .prod-pick{border:1px solid #efe1da;border-radius:10px;background:#fffaf7;padding:7px 7px 6px;min-width:0}
+  .prod-pick:empty{display:none}
+  .espot-pick{grid-column:2 / -1;margin:0 0 6px}
+  .pp-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;margin:0 2px 5px;font-size:11.5px;line-height:1.4}
+  .pp-h b{color:var(--coral-tx);font-weight:800}
+  .pp-h span{color:var(--sub);font-size:10.5px}
+  .pp-list{display:flex;flex-direction:column;gap:4px;max-height:164px;overflow-y:auto;overscroll-behavior:contain}
+  .pp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;text-align:left;border:1px solid #eee3dc;background:#fff;border-radius:8px;padding:7px 9px;cursor:pointer;font-family:inherit;flex:0 0 auto}
+  .pp-row:hover{border-color:#e9c4bb;background:var(--pink-bg)}
+  .pp-nm{flex:1 1 auto;min-width:0;font-size:12px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pp-sub{flex:0 0 auto;font-size:10.5px;color:var(--sub);white-space:nowrap}
+  .spot-form .pp-row{flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px}
+  .spot-form .pp-nm{max-width:100%;flex:0 0 auto}
+  @media(max-width:560px){ .pp-row{flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px} .pp-nm{max-width:100%;flex:0 0 auto} }   /* 휴대폰: 이름이 잘리지 않게 두 줄로 */
+  .pp-empty{font-size:11.5px;color:var(--sub);line-height:1.5;padding:2px}
   .name-sug .sug-lb{flex:1 0 100%;font-size:11px;color:var(--sub)}
   .name-sug .sug-chip{border:1px solid #e7dcd6;background:#fff;color:var(--ink);border-radius:12px;padding:4px 10px;font-size:11.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .name-sug .sug-chip.on{background:var(--pink-bg);border-color:#e9c4bb;color:var(--coral-tx)}
@@ -5328,6 +5344,7 @@ function renderEditImages(){
         <button class="espot-del" data-i="${idx}" data-s="${si}">✕</button>
         <div class="espot-mall-auto">${mallHintHTML(s.url,s.mall)}</div>
         <div class="espot-sug name-sug"></div>
+        <div class="espot-pick prod-pick"></div>
       </div>`).join('');
     const hasTip=im.spots.includes(_eiHintSpot);
     const markersHtml=im.spots.map((s,si)=>`<span class="ei-marker${s===_eiHintSpot?' hint':''}" data-i="${idx}" data-s="${si}" style="left:${s.x==null?50:s.x}%;top:${s.y==null?50:s.y}%">${si+1}${s===_eiHintSpot?SPOT_TIP:''}</span>`).join('');
@@ -5389,17 +5406,35 @@ function renderEditImages(){
       const nameEl=row.querySelector('input[data-k="name"]');   // 같은 링크에 전에 쓰인 물품 이름 추천
       if(nameEl) applySpotNameSuggest(sp.url, nameEl, row.querySelector('.espot-sug'), sp, v=>{ sp.name=v; });
     } else { sp[e.target.dataset.k]=e.target.value; e.target.dataset.auto='';
-      const sg=e.target.closest('.espot').querySelector('.espot-sug'); if(sg) sg.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===e.target.value.trim())); }}));
+      const sg=e.target.closest('.espot').querySelector('.espot-sug'); if(sg) sg.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===e.target.value.trim())); }
+    eiPickRefresh(e.target.closest('.espot'), sp); }));
+  // 많이 쓰는 상품 목록: 방금 추가한 줄, 또는 링크가 빈 줄의 칸을 눌렀을 때 그 줄에만 보여줌
+  box.querySelectorAll('.espot').forEach(row=>{ const inp=row.querySelector('input[data-k]'); if(!inp) return;
+    const sp=_editImages[+inp.dataset.i].spots[+inp.dataset.s];
+    row.addEventListener('focusin',()=>{ if(_eiPickSpot===sp || String(sp.url||'').trim()) return;
+      _eiPickSpot=sp; box.querySelectorAll('.espot-pick').forEach(x=>{ if(!row.contains(x)) x.innerHTML=''; }); eiPickRefresh(row, sp); });
+    eiPickRefresh(row, sp); });
   box.querySelectorAll('.espot-del').forEach(b=>b.onclick=()=>{_editImages[+b.dataset.i].spots.splice(+b.dataset.s,1);renderEditImages();});
   renderWritePhotoStrip();   // 위쪽 사진 줄도 함께 갱신
   if(scroller) scroller.scrollTop=keepTop;
   box.querySelectorAll('.addspot2').forEach(b=>b.onclick=()=>{
     const im=_editImages[+b.dataset.i], pe=b.closest('.photo-card').querySelector('.ei-photo'); const pos=newSpotPos(im.spots.length, pe?pe.getBoundingClientRect().height:0);   // 새 동그라미가 겹치지 않게 살짝 어긋나게
     const sp={x:pos.x, y:pos.y, name:'',mall:'',url:''};
-    im.spots.push(sp); _eiHintSpot=sp;   // 안내는 아래 문구 대신 동그라미 밑 분홍 말풍선으로
+    im.spots.push(sp); _eiHintSpot=sp; _eiPickSpot=sp;   // 안내는 아래 문구 대신 동그라미 밑 분홍 말풍선으로 · 새 줄 아래엔 많이 쓰는 상품 목록
     renderEditImages();
     revealSpotTip($('#writeImages .ei-marker.hint'));
   });
+}
+/* 수정 화면: 구매 링크 줄 아래 '많이 쓰는 상품' 목록 (그 줄의 링크가 비어 있을 때만). 하나를 누르면 이름·링크가 들어감 */
+let _eiPickSpot=null;
+function eiPickRefresh(row, sp){
+  const pb=row&&row.querySelector('.espot-pick'); if(!pb) return;
+  if(sp!==_eiPickSpot || String(sp.url||'').trim()){ pb.innerHTML=''; return; }
+  const nameEl=row.querySelector('input[data-k="name"]');
+  renderProdPick(pb, nameEl?nameEl.value:'', it=>{
+    if(sp._url0===undefined){ sp._url0=sp.url||''; sp._mall0=sp.mall||''; }
+    sp.name=it.name; sp.url=it.url; sp.mall=mallForSave(sp.url, sp._url0, sp._mall0);
+    _eiPickSpot=null; renderEditImages(); toast(`'${it.name}' 구매 링크를 붙였어요`); });
 }
 /* 수정 화면: 상품 태그 동그라미를 사진 위에서 드래그해 위치 지정 */
 function enableEiMarkerDrag(m){
@@ -10235,7 +10270,8 @@ function renderSpotsP(ph){
       s.x=Math.min(96,Math.max(4,(e.clientX-ox-r.left)/r.width*100));s.y=Math.min(94,Math.max(4,(e.clientY-oy-r.top)/r.height*100));
       m.style.left=s.x+'%';m.style.top=s.y+'%';});
     m.addEventListener('pointerup',()=>{const fresh=ph._hintSpot===s;   // 방금 추가한 동그라미는 자리를 잡고 손을 떼면 바로 이름·링크 입력창
-      if(!moved||fresh){ph._hintSpot=null;dropTip();openSpotFormP(ph,i);}});
+      if(!moved||fresh){ph._hintSpot=null;dropTip();openSpotFormP(ph,i);
+        try{ swallowNextClick(400); }catch(_){} }});   // 입력창이 열리며 화면이 밀려도, 같은 터치가 밑의 사진(모자이크 화면)을 누르지 않게
     ph.layer.appendChild(m);});
 }
 /* 구매처는 따로 적지 않고, 구매 링크 주소를 보고 알아냄.
@@ -10325,6 +10361,46 @@ function spotNameSuggestions(url, skipSpot){   // 많이 쓰인 이름 먼저, �
   try{ (_editImages||[]).forEach(im=>(im.spots||[]).forEach(addMine)); }catch(e){}
   return [...cnt.entries()].sort((a,b)=>b[1].n-a[1].n||b[1].ts-a[1].ts).map(e=>e[0]).slice(0,4);
 }
+/* ===== 많이 쓰는 상품에서 고르기 =====
+   링크를 몰라도, 다른 글에서 많이 쓰인 상품(이름+구매 링크)을 목록에서 골라 바로 붙일 수 있게 함.
+   · 목록: 볼 수 있는 글들의 구매 링크를 같은 링크끼리 묶어, 많이 쓰인 순(같으면 최근 순)
+   · 검색: 이름 칸에 쓴 글자로 상품 이름·구매처를 찾음(띄어쓰기 무시, 여러 단어는 모두 들어간 것) */
+let _prodCat={src:null, n:-1, list:[]};
+function pickNorm(t){ return String(t||'').toLowerCase().replace(/\s+/g,''); }
+function spotCatalog(){
+  const src=window._dbPosts||null, all=allPosts();
+  if(_prodCat.src===src && _prodCat.n===all.length) return _prodCat.list;
+  const map=new Map();
+  all.filter(canSeePost).forEach(p=>imagesOf(p).forEach(im=>((im&&im.spots)||[]).forEach(sp=>{
+    const nm=String((sp&&sp.name)||'').trim(), url=sbUrl(sp&&sp.url); if(!nm||!url) return;
+    const k=linkKey(url); if(!k) return;
+    let e=map.get(k); if(!e){ e={key:k, url, ts:-1, names:new Map(), posts:new Set(), mall:''}; map.set(k,e); }
+    e.posts.add(p); const ts=p.createdTs||0; if(ts>e.ts){ e.ts=ts; e.url=url; }
+    e.names.set(nm,(e.names.get(nm)||0)+1);
+    if(!e.mall) e.mall=spotMall(sp);
+  })));
+  const list=[...map.values()].map(e=>{ const names=[...e.names.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+    return {key:e.key, url:e.url, name:names[0], names, n:e.posts.size, ts:e.ts, mall:e.mall, q:pickNorm(names.join(' ')+' '+e.mall)}; })
+    .sort((a,b)=>b.n-a.n||b.ts-a.ts);
+  _prodCat={src, n:all.length, list};
+  return list;
+}
+function prodSearch(query){
+  const toks=String(query||'').trim().split(/\s+/).map(pickNorm).filter(Boolean);
+  const all=spotCatalog();
+  return toks.length ? all.filter(e=>toks.every(t=>e.q.includes(t))) : all;
+}
+/* box에 상품 목록을 그림. query가 있으면 검색 결과, 없으면 많이 쓰인 순. 하나를 누르면 onPick(상품) */
+function renderProdPick(box, query, onPick){
+  if(!box) return;
+  if(!spotCatalog().length){ box.innerHTML=''; return; }
+  const q=String(query||'').trim(), hit=prodSearch(q), show=hit.slice(0,30);
+  box.innerHTML=`<div class="pp-h"><b>${q?`'${esc(q)}' 검색 결과 ${hit.length}개`:'많이 쓰는 상품'}</b><span>${show.length?(q?'누르면 이름·링크가 들어가요':'누르면 이름·링크가 들어가요 · 이름 칸에 쓰면 검색돼요'):''}</span></div>`
+    +(show.length ? `<div class="pp-list">${show.map((e,i)=>`<button type="button" class="pp-row" data-i="${i}" title="${esc(e.url)}"><span class="pp-nm">${esc(e.name)}</span><span class="pp-sub">${e.mall?esc(e.mall)+' · ':''}글 ${e.n}개</span></button>`).join('')}</div>`
+                  : `<div class="pp-empty">찾는 상품이 아직 없어요. 링크 칸에 주소를 직접 붙여 넣어 주세요.</div>`);
+  box.querySelectorAll('.pp-row').forEach(b=>{ b.onmousedown=e=>e.preventDefault();   // 입력 칸의 커서를 빼앗지 않게
+    b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); const it=show[+b.dataset.i]; if(it) onPick(it); }; });
+}
 /* 링크 입력칸이 바뀔 때: 이름칸이 비었거나 자동으로 채운 상태면 채우고, 고를 수 있는 이름 버튼을 box에 그린다 */
 function applySpotNameSuggest(urlVal, nameEl, box, skipSpot, onPick){
   const sug=spotNameSuggestions(urlVal, skipSpot);
@@ -10342,25 +10418,31 @@ function applySpotNameSuggest(urlVal, nameEl, box, skipSpot, onPick){
 function openSpotFormP(ph,i){closeSpotForm();const s=ph.spots[i];
   const f=document.createElement('div');f.className='spot-form';f.id='spotForm';
   f.style.left=Math.min(55,s.x)+'%';f.style.top=s.y+'%';
-  f.innerHTML=`<input class="sf-name" placeholder="물품 이름">
+  f.innerHTML=`<input class="sf-name" placeholder="물품 이름 (쓰면 상품 검색)">
     <input class="sf-url" placeholder="https:// 구매링크 붙여넣기">
     <div class="sf-mall-auto"></div>
     <div class="sf-sug name-sug"></div>
+    <div class="sf-pick prod-pick"></div>
     <div class="sf-btns"><button class="sf-del">삭제</button><button class="sf-save">저장</button></div>`;
   const nameEl=f.querySelector('.sf-name'), urlEl=f.querySelector('.sf-url'), mallEl=f.querySelector('.sf-mall-auto');
   const prevUrl=s.url||'', prevMall=s.mall||'';
   nameEl.value=s.name||''; urlEl.value=prevUrl;
   const sugEl=f.querySelector('.sf-sug');
   const showMall=()=>{ const u=urlEl.value.trim(); mallEl.innerHTML=mallHintHTML(u, mallForSave(u,prevUrl,prevMall)); applySpotNameSuggest(u, nameEl, sugEl, s); };
-  urlEl.oninput=showMall; showMall();
-  nameEl.oninput=()=>{ nameEl.dataset.auto=''; sugEl.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===nameEl.value.trim())); };
-  f.addEventListener('pointerdown',e=>e.stopPropagation());
-  f.querySelector('.sf-save').onclick=()=>{
+  const save=msg=>{
     s.name=nameEl.value.trim();
     let u=urlEl.value.trim();
     s.mall=mallForSave(u,prevUrl,prevMall);   // 구매처는 링크에서 자동으로
     if(u&&!/^https?:\/\//i.test(u))u='https://'+u;s.url=u;
-    closeSpotForm();renderSpotsP(ph);toast('구매 물품 표시를 저장했어요');};
+    closeSpotForm();renderSpotsP(ph);toast(msg||'구매 물품 표시를 저장했어요');};
+  // 링크를 아직 안 넣었을 때만: 많이 쓰는 상품 목록(이름 칸에 쓰면 검색). 하나를 누르면 이름·링크가 들어가고 바로 저장
+  const pickEl=f.querySelector('.sf-pick');
+  const showPick=()=>{ if(urlEl.value.trim()){ pickEl.innerHTML=''; return; }
+    renderProdPick(pickEl, nameEl.value, it=>{ nameEl.value=it.name; urlEl.value=it.url; save(`'${it.name}' 구매 링크를 붙였어요`); }); };
+  urlEl.oninput=()=>{ showMall(); showPick(); }; showMall(); showPick();
+  nameEl.oninput=()=>{ nameEl.dataset.auto=''; sugEl.querySelectorAll('.sug-chip').forEach(c=>c.classList.toggle('on',c.dataset.nm===nameEl.value.trim())); showPick(); };
+  f.addEventListener('pointerdown',e=>e.stopPropagation());
+  f.querySelector('.sf-save').onclick=()=>save();
   f.querySelector('.sf-del').onclick=()=>{ph.spots.splice(i,1);closeSpotForm();renderSpotsP(ph);};
   ph.layer.appendChild(f);nameEl.focus();
 }
