@@ -1101,6 +1101,14 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   @media(max-width:640px){ .env-grid{grid-template-columns:repeat(2,1fr)} }
   .espot-del{border:none;background:#f2f2f5;color:#c33;border-radius:8px;width:30px;height:32px;font-size:12px}
   .addspot2{margin-top:8px}
+  /* 글 수정 화면의 사진 아래 버튼 줄: '아래 사진과 콜라주'·'콜라주 해제'·'구매 링크 추가'의 높이를 똑같이 (구매 링크 버튼만 8px 내려가 있어 더 작아 보였음) */
+  .ai-controls .addspot2{margin-top:0}
+  .edit-img .ai-controls{align-items:stretch;flex-wrap:wrap}
+  .edit-img .ai-controls > button{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-height:42px;padding:9px 13px;font-size:12.5px;line-height:1.25;word-break:keep-all}
+  .edit-img .ai-controls > button .b-ico{flex:0 0 auto;margin:0}
+  @media(max-width:430px){ .edit-img .ai-controls{gap:6px} .edit-img .ai-controls > button{padding:9px 8px;font-size:12px} }   /* 휴대폰: 두 버튼이 한 줄에 들어가게 */
+  .ei-split{border:1px solid #e0cdd4!important;background:#fff!important;color:#c04c78!important}
+  .ei-split:hover{background:#fbf1f5!important;border-color:#e6a9b8!important}
   .prod-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
   .prod-info{display:flex;align-items:center;gap:12px;min-width:0}
   .prod-info .prod-ic{width:46px;height:46px;border-radius:12px;background:var(--coral-soft);display:grid;place-items:center;font-size:22px;flex:0 0 auto}
@@ -5323,6 +5331,7 @@ function renderEditImages(){
       <div class="ai-controls">
         
         ${idx<_editImages.length-1?`<button type="button" class="btn g ei-collage" data-i="${idx}"><svg class="b-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h11a2 2 0 0 0 2-2V8"/></svg> 아래 사진과 콜라주</button>`:''}
+        ${(im.parts&&im.parts.length>1)?`<button type="button" class="btn g ei-split" data-i="${idx}" title="합쳐 둔 사진을 다시 낱장으로 나눠요">${ICO_SCISSORS} 콜라주 해제</button>`:''}
         <button type="button" class="add-spot addspot2" data-i="${idx}">＋ 구매 링크 추가</button>
       </div>
       <div class="cap-fmt">
@@ -5354,6 +5363,7 @@ function renderEditImages(){
     if(newOrder.length===_editImages.length){ _editImages.length=0; _editImages.push(...newOrder); renderEditImages(); }
   });
   box.querySelectorAll('.ei-collage').forEach(b=>b.onclick=()=>mergeEditCollage(+b.dataset.i));
+  box.querySelectorAll('.ei-split').forEach(b=>b.onclick=()=>splitEditCollage(+b.dataset.i));
   box.querySelectorAll('.ecap').forEach(tx=>tx.addEventListener('input',e=>{_editImages[+e.target.dataset.i].desc=richToMarks(e.target);}));
   box.querySelectorAll('.espot input[data-k]').forEach(inp=>inp.addEventListener('input',e=>{
     const sp=_editImages[+e.target.dataset.i].spots[+e.target.dataset.s];
@@ -5488,6 +5498,19 @@ async function mergeEditCollage(idx){
     Promise.race([Promise.all(imgs.map(im=>im.complete?null:new Promise(r=>{ im.addEventListener('load',r,{once:true}); im.addEventListener('error',r,{once:true}); }))), new Promise(r=>setTimeout(r,1500))])
       .then(()=>editFocusCard(idx,'start')); }
   toast('아래 사진과 콜라주로 합쳤어요 · 모자이크는 사진 편집에서 하면 돼요');
+}
+/* 수정 화면: 콜라주 해제 — 합쳐 둔 낱장들을 다시 각각의 사진으로 되돌림 (새 글 올리기 화면의 '콜라주 해제'와 같은 규칙) */
+function splitEditCollage(idx){
+  const im=_editImages&&_editImages[idx]; if(!im) return;
+  const srcs=(im.parts||[]).map(pt=>typeof pt==='string'?pt:((pt&&pt.img)||'')).filter(Boolean);
+  if(srcs.length<2){ toast('낱장 사진이 남아 있지 않아 나눌 수 없어요'); return; }
+  const hadSpots=(im.spots||[]).some(s=>s&&(s.name||s.url));
+  // 설명·대표·환경구성 표시는 첫 장이 이어받음. 구매 링크 위치는 합친 사진 기준이라 옮길 수 없어 비움
+  const made=srcs.map((src,k)=>({img:src, desc:k===0?(im.desc||''):'', env:k===0?im.env===true:false, cover:k===0?im.cover===true:false, spots:[]}));
+  _editImages.splice(idx,1,...made);
+  renderEditImages();
+  setTimeout(()=>editFocusCard(idx,'start'),60);
+  toast(`콜라주를 ${made.length}장으로 나눴어요`+(hadSpots?' · 구매 링크는 사진에 다시 달아 주세요':''));
 }
 /* 이미지(dataURL)에 얼굴 자동 모자이크를 입혀 깨끗한 dataURL로 반환 */
 async function autoMosaicDataURL(src){
