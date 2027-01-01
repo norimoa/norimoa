@@ -1584,12 +1584,10 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .author-card .av{width:44px;height:44px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;flex:0 0 auto}
   .author-card b{font-size:15px}.author-card small{display:block;color:var(--sub);font-size:12.5px}
   /* 좁은 화면에서 닉네임이 한 글자씩 세로로 꺾이지 않게: 이름·소속은 한 줄로(길면 …), 아주 좁으면 여백·버튼을 조금 줄임 */
-  .author-card .ac-who > div:last-child{min-width:0}
+  .author-card .ac-who > .ac-tx{min-width:0;flex:0 1 auto}
   .author-card .ac-who b{display:block}
-  /* 이름 바로 옆 팔로우 버튼: 이름이 길면 이름만 …로 줄고 버튼은 그대로 */
-  .author-card .ac-nm{display:flex;align-items:center;gap:8px;min-width:0}
-  .author-card .ac-nm b{flex:0 1 auto;min-width:0}
-  .author-card .ac-follow{flex:0 0 auto;padding:3px 10px;font-size:12px;line-height:1.5;white-space:nowrap;cursor:pointer}
+  /* 이름·소속 옆 팔로우 버튼: 이름 줄과 소속 줄의 가운데 높이에 둠. 이름이 길면 이름만 …로 줄고 버튼은 그대로 */
+  .author-card .ac-follow{flex:0 0 auto;margin-left:-4px;padding:3px 10px;font-size:12px;line-height:1.5;white-space:nowrap;cursor:pointer}
   /* 관리자가 남의 글을 볼 때(팔로우 + 수정·삭제 버튼이 함께 있음): 휴대폰 너비에서는 자리가 모자라 날짜를 이름 아래 줄로 내림 */
   .author-card .ac-date-in{display:none}
   @media(max-width:560px){
@@ -1602,8 +1600,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
     .author-card .ac-who{gap:9px}
     .author-card .av{width:38px;height:38px}
     .author-card .ac-date{font-size:11.5px}
-    .author-card .ac-nm{gap:6px}
-    .author-card .ac-follow{padding:2px 8px;font-size:11.5px}
+    .author-card .ac-follow{margin-left:-2px;padding:2px 8px;font-size:11.5px}
     .author-card .ac-actions{margin-left:0;gap:6px}
     .author-card .ac-actions .pa-ico{width:34px;height:34px}
   }
@@ -4832,7 +4829,8 @@ function renderPostPage(p){
     <div class="card author-card${(canEdit(p)&&acFollowState(p)!==null)?' ac-tight':''}">
       <div class="ac-who" onclick="openAuthor(_currentPost)">
         <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
-        <div><span class="ac-nm"><b>${a?a.name:'선생님'}</b>${acFollowHTML(p)}</span><small>${(a&&a.org)||''}${p.date?`<span class="ac-date-in">${(a&&a.org)?' · ':''}${esc(p.date)}</span>`:''}</small></div>
+        <div class="ac-tx"><b>${a?a.name:'선생님'}</b><small>${(a&&a.org)||''}${p.date?`<span class="ac-date-in">${(a&&a.org)?' · ':''}${esc(p.date)}</span>`:''}</small></div>
+        ${acFollowHTML(p)}
       </div>
       ${p.date?`<span class="ac-date">${esc(p.date)}</span>`:''}
       ${canEdit(p)?`<div class="ac-actions">
