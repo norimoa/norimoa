@@ -467,7 +467,20 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .flow-card-detail .flow-diagram{cursor:zoom-in}
   .flow-card-detail .flow-card-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   /* '이어지는 놀이' 카드 안, 분홍 테두리 점(=지금 보는 글)에 붙여 보여주는 '이 놀이의 흐름' 박스 (아주 연한 분홍 배경 + 얇은 분홍 테두리) */
-  .flow-card-merge{position:relative}
+  .flow-card-merge,.flow-card-peers{position:relative}
+  /* 이어진 '다른 글'의 놀이 흐름: 그 글의 점 옆에 붙는 작은 회색 박스(사진만) */
+  .flow-peer{display:none;position:absolute;box-sizing:border-box;border:1.5px solid #d8cfc8;border-radius:11px;background:#faf7f5;padding:4px 6px 5px;cursor:zoom-in}
+  .flow-peer.on{display:block}
+  .flow-peer:hover{border-color:#c4b8af;background:#f6f1ed}
+  .flow-peer-h{font-size:10.5px;font-weight:800;color:#8a7b72;margin:0 0 2px 1px;white-space:nowrap;display:flex;align-items:center;gap:4px;overflow:hidden}
+  .flow-peer-h .flow-sub-zoom{display:inline-block;color:#8a7b72;flex:0 0 auto}
+  .flow-peer .fp-n{display:none}
+  .flow-peer.named .fp-t{display:none}
+  .flow-peer.named .fp-n{display:block;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .flow-peer .flow-diagram{overflow:hidden;cursor:zoom-in}
+  .flow-peer .fd-svg,.flow-peer .fd-svg.fd-lg{max-height:none;pointer-events:none}
+  .flow-peer .fd-svg text{display:none}
+  .flow-sub-line.flow-peer-line{border-color:#d8cfc8}
   .flow-sub{position:relative;border:1.5px solid #e59ab3;border-radius:14px;background:#fef5f2;padding:6px 8px 4px;margin-top:12px;box-sizing:border-box;cursor:zoom-in}
   .flow-sub-h{font-size:11.5px;font-weight:800;color:#c04c78;margin:0 0 2px 2px;white-space:nowrap;display:flex;align-items:center;gap:4px}
   .flow-sub-zoom{display:none;margin-left:auto;color:#c04c78;line-height:0}
@@ -10828,23 +10841,129 @@ function postFlowCardHTML(post, where){
   const mine=cards.find(c=>c.mine), link=cards.find(c=>!c.mine);
   const diaOf=c=>flowDiagramFromData(c.flow.type, c.flow.nodes, true, {big:true, host:c.host, curRefId:cur});
   const plain=c=>{ const dia=diaOf(c); const title = !multi ? '놀이 흐름' : (c.mine ? '이 놀이의 흐름' : '이어지는 놀이');
-    return dia?`<div class="flow-card flow-card-detail" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip'))openFlowZoomCur('${c.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(c.flow, c.host, cur)}</div>${dia}</div>`:''; };
+    const peers=(dia && !c.mine)?flowPeersHTML(c, cur):'';
+    return dia?`<div class="flow-card flow-card-detail${peers?' flow-card-peers':''}" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip,.flow-peer'))openFlowZoomCur('${c.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">${title}</span>${flowNavHint(c.flow, c.host, cur)}</div>${dia}${peers}</div>`:''; };
   const dia=(mine&&link)?diaOf(link):'', mini=(mine&&link)?diaOf(mine):'';
   if(!dia || !mini) return cards.map(plain).join('');
-  return `<div class="flow-card flow-card-detail flow-card-merge" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip,.flow-sub'))openFlowZoomCur('${link.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">이어지는 놀이</span>${flowNavHint(link.flow, link.host, cur)}</div>${dia}`
+  return `<div class="flow-card flow-card-detail flow-card-merge" onclick="if(!event.target.closest('g[onclick],button,a,.flow-chip,.flow-sub,.flow-peer'))openFlowZoomCur('${link.kind}')"><div class="flow-card-h">${FLOW_ICO} <span class="fc-h-t">이어지는 놀이</span>${flowNavHint(link.flow, link.host, cur)}</div>${dia}${flowPeersHTML(link, cur)}`
     +`<div class="flow-sub lined" title="눌러서 크게 보기" onclick="event.stopPropagation();if(this.classList.contains('fs-tiny')||!event.target.closest('g[onclick]'))openFlowZoomCur('${mine.kind}',true)"><div class="flow-sub-h">이 놀이의 흐름<span class="flow-sub-zoom">${EXPAND_ICO}</span></div>${mini}</div></div>`
     + cards.filter(c=>c!==mine && c!==link).map(plain).join('');
+}
+/* ===== 이어진 '다른 글'의 놀이 흐름: 그 글의 점 옆에 사진만 보이는 작은 회색 박스 =====
+   지금 보는 글의 흐름은 분홍 큰 박스(.flow-sub), 이어진 다른 글의 흐름은 작은 회색 박스(.flow-peer) → 어느 글에서 봐도 같은 그림.
+   누르면 그 글의 흐름을 크게 보기. (사진은 그 글을 열 때와 같은 방법으로 필요할 때만 받아 옴) */
+function flowPeersHTML(c, cur){
+  if(!c || !c.flow || c.flow.type==='arrow') return '';
+  const nodes=(c.flow.nodes||[]).filter(n=>n&&n.title!==undefined), seen=new Set(); let out='';
+  nodes.forEach((n,i)=>{
+    const ref = n.self ? (c.host?postRefId(c.host):'') : (n.refId||'');
+    if(!ref || ref===cur || seen.has(ref)) return;
+    const P = n.self ? c.host : allPosts().find(x=>postRefId(x)===ref);
+    if(!P || !canSeePost(P) || !postFlows(P.desc||'').photo) return;
+    seen.add(ref);
+    out+=`<div class="flow-peer" data-ni="${i}" data-ref="${esc(ref)}" title="${esc(String(P.title||'').replace(/^#/,''))} · 놀이 흐름 크게 보기" onclick="event.stopPropagation();openFlowZoomPost(this.dataset.ref)"><div class="flow-peer-h"><span class="fp-t">놀이 흐름</span><span class="fp-n">흐름 · ${esc(String(P.title||'').replace(/^#/,''))}</span><span class="flow-sub-zoom">${EXPAND_ICO}</span></div><div class="flow-peer-b"></div></div>`;
+  });
+  return out;
+}
+function fillFlowPeers(){
+  document.querySelectorAll('.flow-peer:not([data-f])').forEach(el=>{
+    el.dataset.f='1';
+    const P=allPosts().find(x=>postRefId(x)===el.dataset.ref); if(!P) return;
+    const go=()=>{ if(!el.isConnected) return;
+      const pf=postFlows(P.desc||'').photo; if(!pf) return;
+      const body=el.querySelector('.flow-peer-b'); if(!body) return;
+      body.innerHTML=flowDiagramFromData(pf.type, pf.nodes, false, {big:true, host:P});
+      const mini=body.querySelector('.fd-svg'); if(!mini) return;
+      let a=1e9,b=1e9,c=-1e9,d=-1e9;   // 사진(점)만 꽉 차게
+      mini.querySelectorAll('circle').forEach(ci=>{ const x=+ci.getAttribute('cx')||0, y=+ci.getAttribute('cy')||0, r=+ci.getAttribute('r')||0; a=Math.min(a,x-r); b=Math.min(b,y-r); c=Math.max(c,x+r); d=Math.max(d,y+r); });
+      if(c>a && d>b) mini.setAttribute('viewBox',`${a-8} ${b-8} ${c-a+16} ${d-b+16}`);
+      el.dataset.ready='1';
+      const card=el.closest('.flow-card'); if(card){ try{ layoutFlowSub(card); }catch(e){} } };
+    if(SB && P.db && !P._full) ensureFullPost(P).then(go,go); else go();
+  });
+}
+function openFlowZoomPost(ref){
+  const P=allPosts().find(x=>postRefId(x)===ref); if(!P) return;
+  const pf=postFlows(P.desc||'').photo; if(!pf) return;
+  _openFlowZoom(pf, P, true, `<b>${esc(String(P.title||'').replace(/^#/,''))}</b>의 놀이 흐름이에요<br>`);
+}
+/* 작은 회색 박스 자리 잡기: 점 바로 아래 → 오른쪽 → 왼쪽 → 위 순서로, 다른 점·글씨·박스와 겹치지 않는 첫 자리.
+   자리가 없으면 조금 더 작게 해서 다시 찾고, 그래도 없으면 보여주지 않음 */
+function layoutFlowPeers(card, svg){
+  const placed=[], peers=[...card.querySelectorAll('.flow-peer')];
+  peers.forEach(el=>{ el.classList.remove('on','named'); el.style.left=''; el.style.top=''; el.style.width=''; });
+  if(!peers.length) return placed;
+  const cr=card.getBoundingClientRect(), cs=getComputedStyle(card), bl=parseFloat(cs.borderLeftWidth)||0, bt=parseFloat(cs.borderTopWidth)||0;
+  const cL=cr.left+bl+(parseFloat(cs.paddingLeft)||0), cR=cr.right-bl-(parseFloat(cs.paddingRight)||0), cW=cR-cL;
+  const head=card.querySelector('.flow-card-h'), topMin=head?head.getBoundingClientRect().bottom+2:cr.top;
+  const marks=[...svg.querySelectorAll('circle.fd-ring, circle.fd-dot, circle.fd-center')], texts=[...svg.querySelectorAll('text')];
+  const small=cW<480, GAP=14, sr=svg.getBoundingClientRect();
+  const addLine=(horiz,l,t,len)=>{ const ln=document.createElement('div'); ln.className='flow-sub-line flow-peer-line'+(horiz?' h':''); ln.style.left=(l-cr.left-bl)+'px'; ln.style.top=(t-cr.top-bt)+'px'; ln.style[horiz?'width':'height']=Math.max(0,len)+'px'; card.appendChild(ln); };
+  peers.forEach(el=>{
+    if(!el.dataset.ready) return;
+    const g=svg.querySelector(`g[data-ni="${el.dataset.ni}"]`), c=g&&g.querySelector('circle.fd-ring, circle.fd-dot, circle.fd-center'), mini=el.querySelector('.fd-svg');
+    if(!g||!c||!mini) return;
+    const vb=mini.viewBox.baseVal; if(!(vb && vb.width>0 && vb.height>0)) return;
+    const k=c.getBoundingClientRect(), kx=k.left+k.width/2, ky=k.top+k.height/2, gb=g.getBoundingClientRect();
+    const own=[...g.querySelectorAll('text')].map(x=>x.getBoundingClientRect());
+    const others=marks.concat(texts).filter(x=>!g.contains(x)).map(x=>x.getBoundingClientRect()).concat(placed.map(x=>x.getBoundingClientRect()));
+    const hits=(r,list,m)=>list.some(b=>b.right>r.l-m && b.left<r.l+r.w+m && b.bottom>r.t-m && b.top<r.t+r.h+m);
+    const fits=r=>r.l>=cL-0.5 && r.l+r.w<=cR+0.5 && r.t>=topMin && !hits(r,others,5) && !hits(r,own,2);
+    el.classList.add('on');
+    let pick=null, w1=0;
+    for(const f of [1,0.72]){
+      const sc=Math.min((small?78:118)*f/vb.height, Math.min(small?170:260, cW*0.6)*f/vb.width);
+      el.style.width=''; const ecs=getComputedStyle(el);
+      const padX=(parseFloat(ecs.paddingLeft)||0)+(parseFloat(ecs.paddingRight)||0)+2*(parseFloat(ecs.borderLeftWidth)||0);
+      const w=Math.max(54, Math.round(sc*vb.width+padX)); el.style.width=w+'px'; if(!w1) w1=w;
+      const h=el.getBoundingClientRect().height;
+      const lx=Math.max(cL, Math.min(kx-w/2, cR-w));
+      const cands=[{d:'b',l:lx,t:gb.bottom+GAP}];
+      [ky-h/2, k.top, k.bottom-h].forEach(t=>{ cands.push({d:'r',l:k.right+GAP,t}); cands.push({d:'l',l:k.left-GAP-w,t}); });
+      cands.push({d:'a',l:lx,t:gb.top-GAP-h});
+      pick=cands.map(q=>Object.assign(q,{w,h})).find(fits)||null;
+      if(pick) break;
+    }
+    if(!pick){   // 점 옆에 자리가 없으면(방사형 가운데 점 등): 도식 아래에 두고, 선 대신 박스 머리에 그 글의 제목을 적음
+      el.classList.add('named');
+      const w=Math.min(cW, Math.max(w1, small?124:156)); el.style.width=w+'px';
+      const h=el.getBoundingClientRect().height, lx=Math.max(cL, Math.min(kx-w/2, cR-w));
+      const pr=placed.map(x=>x.getBoundingClientRect());
+      const rows=[sr.bottom+6].concat(pr.map(b=>b.bottom+8)).sort((a,b)=>a-b);
+      for(const t of rows){ const q=[lx, cL].concat(pr.map(b=>b.right+8)).map(l=>({d:'n',l,t,w,h})).find(r=>r.l+r.w<=cR+0.5 && !hits(r,others,5)); if(q){ pick=q; break; } }
+      if(!pick){ el.classList.remove('on','named'); el.style.width=''; return; }
+    }
+    el.style.left=(pick.l-cr.left-bl)+'px'; el.style.top=(pick.t-cr.top-bt)+'px';
+    if(pick.d==='b') addLine(false, kx-0.75, gb.bottom+2, pick.t-gb.bottom-2);
+    else if(pick.d==='a') addLine(false, kx-0.75, pick.t+pick.h, gb.top-2-(pick.t+pick.h));
+    else if(pick.d!=='n'){ const y=Math.max(pick.t+8, Math.min(ky, pick.t+pick.h-8))-0.75;
+      if(pick.d==='r') addLine(true, k.right+1, y, pick.l-k.right-1); else addLine(true, pick.l+pick.w, y, k.left-1-(pick.l+pick.w)); }
+    placed.push(el);
+  });
+  return placed;
 }
 /* 합친 카드에서 '이 놀이의 흐름' 박스 자리 잡기.
    1) 분홍 점 아래가 비어 있으면 → 점 밑에 큰 박스를 두고 분홍 선으로 이음
    2) 아래에 다른 점이 있으면(방사형 맨 위 점 등) → 점 바로 옆에 작은 박스를 붙이고 분홍 선으로 이음.
       이때 글씨가 읽을 수 없게 작아지면 사진만 보여주고(fs-tiny), 박스를 누르면 크게 보기가 열림 */
 const FLOW_SUB_MIN_SCALE=0.72;   // 이보다 더 줄이면 점 이름이 읽기 어려움(이름 글씨 약 11px)
+/* 카드 하나의 박스들 자리 잡기: ① 이어진 다른 글의 작은 회색 박스 → ② 지금 보는 글의 분홍 박스(회색 박스를 피해서) → ③ 박스가 카드 아래로 삐져나오면 카드를 그만큼 늘림 */
 function layoutFlowSub(card){
-  const sub=card.querySelector('.flow-sub'), svg=card.querySelector('.flow-diagram .fd-svg'); if(!sub||!svg) return;
-  const cr=card.getBoundingClientRect(); if(!cr.width) return;   // 아직 화면에 안 보이는 상태
+  const svg=card.querySelector('.flow-diagram .fd-svg'); if(!svg) return;
+  if(!card.getBoundingClientRect().width) return;   // 아직 화면에 안 보이는 상태
+  card.querySelectorAll('.flow-sub-line').forEach(x=>x.remove()); card.style.paddingBottom='';
+  const sub=card.querySelector('.flow-sub'); if(sub) sub.removeAttribute('style');
+  const peers=layoutFlowPeers(card, svg);
+  if(sub) layoutFlowMine(card, sub, svg, peers);
+  if(peers.length){ const cr=card.getBoundingClientRect(), cs=getComputedStyle(card), pb=parseFloat(cs.paddingBottom)||0, bb=parseFloat(cs.borderBottomWidth)||0;
+    const over=Math.max(...peers.map(x=>x.getBoundingClientRect().bottom))+4-(cr.bottom-pb-bb);
+    if(over>0) card.style.paddingBottom=(pb+over)+'px'; }
+}
+function layoutFlowMine(card, sub, svg, peers){
+  peers=peers||[];
+  const cr=card.getBoundingClientRect();
   const mini=sub.querySelector('.fd-svg');
-  card.querySelectorAll('.flow-sub-line').forEach(x=>x.remove()); sub.removeAttribute('style'); sub.classList.remove('fs-side','fs-tiny','fs-rad'); sub.classList.add('lined');
+  sub.removeAttribute('style'); sub.classList.remove('fs-side','fs-tiny','fs-rad'); sub.classList.add('lined');
   if(mini){ if(!mini.dataset.vb) mini.dataset.vb=mini.getAttribute('viewBox'); else mini.setAttribute('viewBox',mini.dataset.vb); }
   const cur=svg.querySelector('.fd-ring.fd-self, .fd-dot.fd-self, .fd-center.fd-self'); if(!cur) return;   // 분홍 점이 없으면 도식 아래에 그대로
   const cs=getComputedStyle(card), bl=parseFloat(cs.borderLeftWidth)||0, bt=parseFloat(cs.borderTopWidth)||0;
@@ -10871,15 +10990,17 @@ function layoutFlowSub(card){
     } }catch(e){} }
   const left=Math.max(0, Math.min(kx-cL-w/2, cW-w));
   let clear=true;   // 분홍 점 아래로 곧게 내려갈 수 있는지
-  marks.concat(texts).forEach(el=>{ if(g.contains(el)) return; const b=el.getBoundingClientRect(); if(b.left<kx+4 && b.right>kx-4 && b.top>gb.bottom-2) clear=false; });
+  marks.concat(texts, peers).forEach(el=>{ if(g.contains(el)) return; const b=el.getBoundingClientRect(); if(b.left<kx+4 && b.right>kx-4 && b.top>gb.bottom-2) clear=false; });
   if(clear){
     if(shrunkRad) sub.classList.add('fs-rad');
     sub.style.width=w+'px'; sub.style.marginLeft=left+'px';
     const x1=cL+left, x2=x1+w; let limit=-1e9;   // 박스 가로 범위에 걸리는 점·글씨의 아래끝까지만 끌어올림
     marks.forEach(c=>{ const b=c.getBoundingClientRect(), r=b.width/2+2, cx=b.left+b.width/2, cy=b.top+b.height/2; const dx=cx<x1?x1-cx:(cx>x2?cx-x2:0); if(dx<r) limit=Math.max(limit, cy+Math.sqrt(r*r-dx*dx)); });
     texts.forEach(t=>{ const b=t.getBoundingClientRect(); if(b.right>x1 && b.left<x2) limit=Math.max(limit,b.bottom); });
+    let pushed=false;   // 박스 가로 범위에 작은 회색 박스가 있으면 그 아래로
+    peers.forEach(pe=>{ const b=pe.getBoundingClientRect(); if(b.right>x1 && b.left<x2 && b.bottom>limit){ limit=b.bottom; pushed=true; } });
     const top0=sub.getBoundingClientRect().top, want=limit+16;
-    if(want<top0) sub.style.marginTop=(12-(top0-want))+'px';
+    if(want<top0 || pushed) sub.style.marginTop=(12-(top0-want))+'px';
     const sTop=sub.getBoundingClientRect().top; let start=k.bottom;
     g.querySelectorAll('text').forEach(t=>{ const b=t.getBoundingClientRect(); if(b.top>=ky && b.left<kx+4 && b.right>kx-4) start=Math.max(start,b.bottom); });
     start+=3;
@@ -10898,7 +11019,7 @@ function layoutFlowSub(card){
     mini.querySelectorAll('circle').forEach(ci=>{ try{ const bb=ci.getBBox(); a=Math.min(a,bb.x); b2=Math.min(b2,bb.y); c=Math.max(c,bb.x+bb.width); d=Math.max(d,bb.y+bb.height); }catch(e){} });
     if(c>a) mini.setAttribute('viewBox',`${a-8} ${b2-8} ${c-a+16} ${d-b2+16}`); }
   let top=sr.top, bottom=sr.bottom;   // 위·아래로 쓸 수 있는 범위: 박스 가로 범위에 걸리는 다른 점·글씨를 피함
-  marks.concat(texts).forEach(el=>{ if(el===cur) return; const b=el.getBoundingClientRect(); if(!(b.right>x1-4 && b.left<x2+4)) return; const cy=b.top+b.height/2; if(cy<ky) top=Math.max(top,b.bottom+6); else bottom=Math.min(bottom,b.top-8); });
+  marks.concat(texts, peers).forEach(el=>{ if(el===cur) return; const b=el.getBoundingClientRect(); if(!(b.right>x1-4 && b.left<x2+4)) return; const cy=b.top+b.height/2; if(cy<ky) top=Math.max(top,b.bottom+6); else bottom=Math.min(bottom,b.top-8); });
   for(let i=0;i<4;i++){ const h=sub.getBoundingClientRect().height; if(h<=bottom-top+0.5) break; sw=Math.max(60, sw*(bottom-top)/h*0.98); sub.style.width=sw+'px'; }
   const h=sub.getBoundingClientRect().height; if(!right) x1=x2-sw;
   const y=Math.max(top, Math.min(ky-h/2, bottom-h));
@@ -10908,7 +11029,8 @@ function layoutFlowSub(card){
 }
 let _flowSubW=new WeakMap(), _flowSubRO=null;
 function layoutFlowSubs(){
-  document.querySelectorAll('.flow-card-merge').forEach(card=>{
+  try{ fillFlowPeers(); }catch(e){}
+  document.querySelectorAll('.flow-card-merge, .flow-card-peers').forEach(card=>{
     try{ layoutFlowSub(card); _flowSubW.set(card, Math.round(card.getBoundingClientRect().width)); }catch(e){}
     // 카드 너비가 바뀌면(화면 회전·창 크기·글 화면이 뒤늦게 보일 때) 다시 자리 잡기
     try{ if(window.ResizeObserver && !card._fsRO){ card._fsRO=1;
@@ -10920,7 +11042,10 @@ function layoutFlowSubs(){
 function openFlowZoomCur(kind, soft){   // soft=true: 붙여 둔 '이 놀이의 흐름' 박스에서 열 때 — 점 하나가 화면을 다 차지하지 않게 적당한 크기로
   const post=_currentPost; if(!post) return;
   const cards=postFlowCards(post), pick=cards.find(c=>c.kind===kind) || cards.find(c=>c.kind.split(':')[0]===kind) || cards[0]; if(!pick) return;
-  const host=pick.host, flow=pick.flow;
+  _openFlowZoom(pick.flow, pick.host, soft, '');
+}
+function _openFlowZoom(flow, host, soft, lead){
+  const post=_currentPost; if(!post || !flow) return;
   // 크게 보기 = 한 줄로 쭉 펼쳐서(줄바꿈 없이) 각 단계를 큼직하게 → 좌우로 넘겨서 보기 (웹·모바일 공통으로 확실히 커짐)
   const dia=flowDiagramFromData(flow.type, flow.nodes, true, {big:true, host, curRefId:postRefId(post), noWrap:true});
   const body=$('#flowZoomBody'); if(!body||!dia) return;
@@ -10932,7 +11057,7 @@ function openFlowZoomCur(kind, soft){   // soft=true: 붙여 둔 '이 놀이의 
     if(soft && vb.length===4 && vb[3]>0) H=Math.min(H, Math.max(200, Math.round(vb[3]*1.35)));
     if(vb.length===4 && vb[3]>0){ const W=Math.round(H*(vb[2]/vb[3]));
       svg.style.height=H+'px'; svg.style.width=W+'px'; svg.style.maxHeight='none'; svg.style.maxWidth='none'; } }
-  const hint=$('#flowZoomHint'); if(hint){ const nav=flowNavHint(flow, host, postRefId(post)); hint.innerHTML='← 좌우로 넘겨서 전체 흐름을 볼 수 있어요 →'+(nav?'<br>사진을 누르면 해당 놀이로 이동해요':''); }
+  const hint=$('#flowZoomHint'); if(hint){ const nav=flowNavHint(flow, host, postRefId(post)); hint.innerHTML=(lead||'')+'← 좌우로 넘겨서 전체 흐름을 볼 수 있어요 →'+(nav?'<br>사진을 누르면 해당 놀이로 이동해요':''); }
   open_('flowZoomOverlay');
   body.scrollLeft=0;
 }
@@ -10991,7 +11116,7 @@ function flowDiagramFromData(type,nodes,interactive,opts){
         const topExt = above ? (ly-(ln-1)*lh-15) : (ys[i]-R);
         const botExt = above ? (ys[i]+R) : (ly+(ln-1)*lh+6);
         minY=Math.min(minY,topExt); maxY=Math.max(maxY,botExt);
-        return `<g${clickAttr(nd)}>${mark(nd,xs[i],ys[i],R,i)}${labelAt(nd,xs[i],ly,above)}</g>`; }).join('');
+        return `<g data-ni="${i}"${clickAttr(nd)}>${mark(nd,xs[i],ys[i],R,i)}${labelAt(nd,xs[i],ly,above)}</g>`; }).join('');
       const pad=6, vbY=minY-pad, vbH=(maxY-minY)+2*pad;
       return `<div class="flow-diagram"><svg viewBox="0 ${vbY} ${W} ${vbH}" class="${svgCls}" preserveAspectRatio="xMidYMid meet"><path d="${path}" class="fd-path"/>${dots}</svg></div>`;
     }
@@ -11008,7 +11133,7 @@ function flowDiagramFromData(type,nodes,interactive,opts){
     let minY=1e9,maxY=-1e9;
     const dots=nodes.map((nd,i)=>{ const p=P[i], ly=p.y+R+(big?22:16), ln=_wrapLabel(nd.title,per).length;
       minY=Math.min(minY,p.y-R-4); maxY=Math.max(maxY,ly+(ln-1)*lh+6);
-      return `<g${clickAttr(nd)}>${mark(nd,p.x,p.y,R,i)}${labelAt(nd,p.x,ly,false)}</g>`; }).join('');
+      return `<g data-ni="${i}"${clickAttr(nd)}>${mark(nd,p.x,p.y,R,i)}${labelAt(nd,p.x,ly,false)}</g>`; }).join('');
     const pad=8, vbY=minY-pad, vbH=(maxY-minY)+2*pad;
     return `<div class="flow-diagram"><svg viewBox="0 ${vbY} ${W} ${vbH}" class="${svgCls}" preserveAspectRatio="xMidYMid meet"><path d="${path}" class="fd-path"/>${dots}</svg></div>`;
   }
@@ -11027,7 +11152,7 @@ function flowDiagramFromData(type,nodes,interactive,opts){
     spokes.forEach((nd,i)=>{ const ang=(baseAng + i*360/Math.max(1,m))*Math.PI/180; const x=cx+RR*Math.cos(ang), y=cy+RR*Math.sin(ang);
       lines+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="fd-spoke"/>`;
       const below=Math.sin(ang)>=0; const ly=y+ (below?(rN+22):-(rN+15));
-      pts+=`<g${clickAttr(nd)}>${mark(nd,x,y,rN,i+1)}${labelAt(nd,x,ly,!below)}</g>`;
+      pts+=`<g data-ni="${i+1}"${clickAttr(nd)}>${mark(nd,x,y,rN,i+1)}${labelAt(nd,x,ly,!below)}</g>`;
       acc(x,y,rN,nd,below,below?rN+12:undefined);
     });
     const curl=photoOf?photoOf(center):'';
@@ -11045,7 +11170,7 @@ function flowDiagramFromData(type,nodes,interactive,opts){
       const tsp=ls.map((t,k)=>`<tspan x="${cx}" y="${y0+k*lh}">${esc(t)}</tspan>`).join('');
       centerMark=`<circle cx="${cx}" cy="${cy}" r="${nR}" class="fd-center${isCur(center)?' fd-self':''}"/><text class="fd-clabel" style="font-size:${fs}px" text-anchor="middle">${tsp}</text>`;
       acc(cx,cy,nR,center,true,nR); }
-    const centerG=`<g${clickAttr(center)}>${centerMark}</g>`;
+    const centerG=`<g data-ni="0"${clickAttr(center)}>${centerMark}</g>`;
     const pad=big?18:8, vbX=minX-pad, vbY=minY-pad, vbW=(maxX-minX)+2*pad, vbH=(maxY-minY)+2*pad;
     return `<div class="flow-diagram"><svg viewBox="${vbX} ${vbY} ${vbW} ${vbH}" class="${svgCls}" preserveAspectRatio="xMidYMid meet">${lines}${pts}${centerG}</svg></div>`;
   }
