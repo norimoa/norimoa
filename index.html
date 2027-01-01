@@ -4145,9 +4145,10 @@ async function loadDbPosts(){
   });
   // ② 나머지 부가 데이터(폴더·팔로잉·알림·공지·카테고리·행정자료실 등)는 병렬로
   await Promise.allSettled([
-    loadUserData(), syncDraftsIn(), loadFollows(), loadNotifs(), loadNotices(),
+    loadUserData(), loadFollows(), loadNotifs(), loadNotices(),
     issuesP, loadPopPick(), loadAboutPage(), loadSideBoxes(), loadCategories(), loadEnvTopicOrder(), loadCaptions(), loadCommCats(), loadCommunity()
   ]);
+  syncDraftsIn().catch(()=>{});   // 임시저장(사진이 들어 있어 무거움)은 기다리지 않고 배경에서 맞춤
   reconcileMyPosts();   // 예전 글 저자 표시가 현재 프로필과 다르면 자동 보정
   try{ syncAboutAdmin(); }catch(e){}
   if($('#v-comm').classList.contains('on'))renderCommunity();
@@ -11150,8 +11151,10 @@ async function saveDraft(){
   const loggedIn=!!(SB && authUser);
   let ok;
   if(loggedIn){
-    saveDraftServer(draft);                     // 원본 사진은 계정(서버)에 저장 → 용량 걱정 없음, 다른 기기에서도 보임
+    const sv=new Date().toISOString();
+    saveDraftServer(draft, sv);                 // 원본 사진은 계정(서버)에 저장 → 용량 걱정 없음, 다른 기기에서도 보임
     const light=await draftToLight(draft);      // 기기에는 가벼운 사본(썸네일)만 → 저장공간 초과 방지
+    light.sv=sv;                                // 서버에 저장한 시각 → 다음에 접속했을 때 같은 내용을 다시 내려받지 않음
     if(idx>=0) drafts[idx]=light; else drafts.unshift(light);
     lsSetDraftsSafe(drafts);
     ok=true;                                    // 서버에 저장되므로 기기 저장이 빡빡해도 성공 처리
@@ -11171,10 +11174,15 @@ function deleteDraft(id){
   else{ close_('draftOverlay'); toast('임시저장 글이 없어요.'); }
 }
 /* ===== 임시저장 계정 연동 (Supabase) — 로그인하면 기기 간 공유 ===== */
-async function saveDraftServer(draft){
+async function saveDraftServer(draft, sv){
   if(!(SB && authUser))return;
   try{
-    await SB.from('drafts').upsert({id:draft.id, user_id:authUser.id, data:draft, updated_at:new Date().toISOString()}, {onConflict:'user_id,id'});
+    const {error}=await SB.from('drafts').upsert({id:draft.id, user_id:authUser.id, data:draft, updated_at:sv||new Date().toISOString()}, {onConflict:'user_id,id'});
+    if(error){   // 계정에 올라가지 못함 → 사진 원본이 저장되지 않았으니 꼭 알려 줌 (예전엔 조용히 넘어가서 성공한 줄 알 수 있었음)
+      if((draft.photos||[]).length){ try{ const l=loadDrafts(), i=l.findIndex(x=>x.id===draft.id); if(i>=0){ delete l[i].sv; lsSetDraftsSafe(l); } }catch(e){}
+        setTimeout(()=>{ try{ toast('임시저장이 계정에 올라가지 못했어요. 인터넷 연결을 확인하고 다시 저장해 주세요'); }catch(e){} }, 2000); }
+      return;
+    }
     // 계정에는 최근 20개까지 보관 (원본 사진 포함)
     const {data}=await SB.from('drafts').select('id,updated_at').eq('user_id',authUser.id).order('updated_at',{ascending:false});
     if(data && data.length>20){ const old=data.slice(20).map(r=>r.id); if(old.length) await SB.from('drafts').delete().eq('user_id',authUser.id).in('id',old); }
@@ -11216,17 +11224,36 @@ function clearCommDraft(){
   try{ localStorage.removeItem(COMM_DRAFT_KEY); }catch(e){}
   deleteDraftServer(COMM_DRAFT_ID);
 }
-async function syncDraftsIn(){   // 로그인 시: 계정(서버)의 임시저장을 '진짜 목록'으로 맞춤 (다른 기기에서 지운 건 여기서도 사라짐)
+let _draftSyncing=null;
+function syncDraftsIn(){   // 로그인 시: 계정(서버)의 임시저장을 '진짜 목록'으로 맞춤 (다른 기기에서 지운 건 여기서도 사라짐)
+  if(_draftSyncing) return _draftSyncing;   // 이미 맞추는 중이면 같이 기다림 (겹쳐서 두 번 내려받지 않게)
+  _draftSyncing=_syncDraftsIn().finally(()=>{ _draftSyncing=null; });
+  return _draftSyncing;
+}
+/* 예전에는 접속할 때마다 모든 임시저장의 원본 사진을 통째로 내려받아서(사진이 많으면 수십 MB) 느렸음.
+   → 목록(번호·저장 시각)만 먼저 받고, 이 기기에 아직 없거나 그 뒤로 바뀐 것만 하나씩 내려받음 */
+async function _syncDraftsIn(){
   if(!(SB && authUser))return;
   try{
-    const {data,error}=await SB.from('drafts').select('data,updated_at').eq('user_id',authUser.id).order('updated_at',{ascending:false});
+    const {data:rows,error}=await SB.from('drafts').select('id,updated_at').eq('user_id',authUser.id).order('updated_at',{ascending:false});
     if(error)return;   // 조회 실패 시엔 기기 데이터 그대로 둠(안전)
-    const server=(data||[]).map(r=>r.data).filter(d=>d&&d.id);
-    const serverIds=new Set(server.map(d=>d.id));
-    // 서버 원본은 무거우니 기기에는 가벼운 사본(썸네일)만 저장 → 저장공간 초과 방지
-    const serverLight=await Promise.all(server.map(d=>(d.photos&&d.photos.length)?draftToLight(d):Promise.resolve(d)));
+    const list=(rows||[]).filter(r=>r&&r.id&&r.id!==COMM_DRAFT_ID);   // 행정자료실 임시저장은 놀이 임시저장 목록에 넣지 않음
+    const serverIds=new Set(list.map(r=>r.id));
+    const localById={}; loadDrafts().forEach(d=>{ if(d&&d.id) localById[d.id]=d; });
+    const sameTime=(a,b)=>{ if(!a||!b) return false; if(a===b) return true; const x=Date.parse(a), y=Date.parse(b); return isFinite(x)&&isFinite(y)&&x===y; };
     const map={};
-    serverLight.forEach(d=>{ if(d&&d.id)map[d.id]=d; });   // 서버에 있는 것 = 진짜 목록
+    for(const r of list){
+      const have=localById[r.id];
+      if(have && sameTime(have.sv, r.updated_at)){ map[r.id]=have; continue; }   // 이미 같은 내용을 갖고 있음 → 다시 받지 않음
+      try{
+        const {data,error:e2}=await SB.from('drafts').select('data').eq('user_id',authUser.id).eq('id',r.id).maybeSingle();
+        const d=data&&data.data;
+        if(e2 || !d || !d.id){ if(have) map[r.id]=have; continue; }
+        // 서버 원본은 무거우니 기기에는 가벼운 사본(썸네일)만 저장 → 저장공간 초과 방지
+        const light=(d.photos&&d.photos.length)?await draftToLight(d):Object.assign({},d);
+        light.sv=r.updated_at; map[r.id]=light;
+      }catch(e){ if(have) map[r.id]=have; }
+    }
     // 아직 서버에 못 올라간 '최근(5분 이내) 기기 초안'만 예외로 보존 (오프라인 저장 대비)
     const now=Date.now();
     loadDrafts().forEach(d=>{ if(d&&d.id&&!serverIds.has(d.id)&&(now-(d.ts||0)<5*60*1000)&&!map[d.id]) map[d.id]=d; });
@@ -11258,13 +11285,33 @@ function renderDraftList(drafts){
     box.appendChild(el);
   });
 }
+let _resumingDraft=false;
 async function resumeDraft(id){
-  let d=loadDrafts().find(x=>x.id===id); if(!d)return;
+  if(_resumingDraft) return;   // 불러오는 동안 또 눌러도 한 번만 (예전엔 누를 때마다 사진을 처음부터 다시 받아 더 느려졌음)
+  const d=loadDrafts().find(x=>x.id===id); if(!d)return;
   if(SB && !authUser){toast('로그인 후 이어쓸 수 있어요');close_('draftOverlay');openAuth('login');return;}
+  _resumingDraft=true;
+  try{ await _resumeDraft(id, d); }
+  catch(e){ try{ console.warn('resumeDraft', e); toast('임시저장 글을 여는 중 문제가 생겼어요. 다시 눌러 주세요'); }catch(_){} }
+  finally{ _resumingDraft=false; showUploading(false); }
+}
+async function _resumeDraft(id, d){
   // 기기엔 가벼운 사본만 있으면(썸네일) 원본 사진은 계정(서버)에서 가져온다
   if((!d.photos || !d.photos.length) && SB && authUser){
-    try{ const {data}=await SB.from('drafts').select('data').eq('user_id',authUser.id).eq('id',id).maybeSingle();
-      if(data && data.data && (data.data.photos||[]).length) d=data.data; }catch(e){}
+    const hasPhotos=(d.photoCount||0)>0;
+    if(hasPhotos) showUploading(true, `임시저장한 사진 ${d.photoCount}장을 불러오는 중이에요…`);   // 사진이 많으면 시간이 걸리니 바로 알려 줌
+    let got=null, failed=false;
+    try{
+      const q=SB.from('drafts').select('data').eq('user_id',authUser.id).eq('id',id).maybeSingle();
+      const {data,error}=await Promise.race([q, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),120000))]);
+      if(error) failed=true; else got=data&&data.data;
+    }catch(e){ failed=true; }
+    if(got && (got.photos||[]).length) d=got;
+    else if(hasPhotos){   // 사진이 있는 글인데 못 받아 옴 → 빈 글로 열지 않고(덮어써서 사진을 잃을 수 있음) 알려 주고 멈춤
+      showUploading(false);
+      toast(failed?'사진을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요':'계정에 저장된 사진을 찾지 못했어요. 글을 저장한 기기에서 다시 임시저장해 주세요');
+      return;
+    }
   }
   _currentDraftId=id; _draftDirty=false;   // 불러온 직후엔 저장된 상태와 같음
   close_('draftOverlay');
@@ -11288,12 +11335,18 @@ async function resumeDraft(id){
   if(!list.length){ toast('저장된 사진이 없어 새 사진을 올려주세요'); $('#uploadOverlay').classList.add('on'); return; }
   // 모든 이미지를 먼저 로드한 뒤, 저장된 '순서 그대로' 카드 생성
   const loadOne=src=>new Promise(res=>{ if(!src){res(null);return;} const im=new Image(); im.onload=()=>res(im); im.onerror=()=>res(null); im.src=src; });
-  const imgs=await Promise.all(list.map(pd=>loadOne(pd.img)));
-  const partImgs=await Promise.all(list.map(pd=>(pd.v===2&&pd.parts&&pd.parts.length>1)?Promise.all(pd.parts.map(pt=>loadOne(pt.img))):Promise.resolve(null)));
+  // 한꺼번에 풀면 컴퓨터가 잠깐 멈춘 것처럼 보여서, 한 장씩 풀면서 몇 장째인지 보여 줌
+  const imgs=[], partImgs=[];
+  for(let i=0;i<list.length;i++){ const pd=list[i];
+    showUploading(true, `사진을 준비하는 중이에요… (${i+1}/${list.length})`);
+    imgs.push(await loadOne(pd.img));
+    partImgs.push((pd.v===2&&pd.parts&&pd.parts.length>1)?await Promise.all(pd.parts.map(pt=>loadOne(pt.img))):null);
+  }
   const denB=(bs,w,h)=>(bs||[]).map(b=>{ const o={x:b.fx*w, y:b.fy*h, w:b.fw*w, h:b.fh*h, on:b.on!==false};
     if(b.shape==='circle'){ const r=Math.min(o.w,o.h); o.shape='circle'; o.w=r; o.h=r; } return o; });
-  imgs.forEach((im,i)=>{
-    const pd=list[i], pis=partImgs[i];
+  for(let i=0;i<imgs.length;i++){
+    if(i) await new Promise(r=>setTimeout(r,0));   // 사진 한 장을 놓을 때마다 잠깐 쉬어 화면이 멈추지 않게
+    const im=imgs[i], pd=list[i], pis=partImgs[i];
     const ph={img:im,boxes:[],spots:(pd.spots||[]).map(s=>({...s})),desc:pd.desc||'',env:pd.env===true,cover:pd.cover===true,mosaicOn:false,addSpotMode:false,_restored:true,_baked:pd.v!==2};   // 예전 임시저장본은 로고가 이미 찍혀 있음
     let n=0;
     if(pis && pis.every(Boolean)){   // 콜라주(v2): 낱장 원본 + 모자이크로 다시 합침
@@ -11301,7 +11354,7 @@ async function resumeDraft(id){
       ph.img=collageRawCanvas(ph.parts).canvas; ph.mosaicOn=true;
       photos.push(ph); buildPhotoCard(ph,true); compositeCollage(ph); buildCollageStrip(ph);
     } else {
-      if(!im)return;
+      if(!im)continue;
       if(pd.v===2){   // 원본 + 모자이크 위치 → 모자이크를 다시 고칠 수 있음
         const sc=Math.min(1,PHOTO_MAXW/im.width);
         ph.boxes=denB(pd.boxes, im.width*sc, im.height*sc); ph.mosaicOn=pd.mosaicOn!==false; n=ph.boxes.length;
@@ -11310,7 +11363,7 @@ async function resumeDraft(id){
     }
     if(pd.v===2 && ph.status) ph.status.textContent=n?`모자이크 ${n}곳 · 사진 편집에서 고칠 수 있어요`:'임시저장에서 불러온 사진이에요';
     renderSpotsP(ph);
-  });
+  }
   updatePhotoOrder();
   $('#photoTop').style.display='block'; $('#drop').style.display='none';
   $('#uploadOverlay').classList.remove('on');
