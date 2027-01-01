@@ -5485,7 +5485,19 @@ function moveEditImage(idx,dir){
   if(!_editImages)return;
   const j=idx+dir; if(idx<0||j<0||j>=_editImages.length)return;
   const t=_editImages[idx]; _editImages[idx]=_editImages[j]; _editImages[j]=t; // 자리 바꾸기
-  renderEditImages(); editFocusCard(j);   // 옮긴 사진이 보이게
+  const cardOf=k=>document.querySelector(`#writeImages .photo-card[data-i="${k}"]`);
+  const y0=cardHeadTop(cardOf(idx));
+  renderEditImages();
+  const card=cardOf(j); if(!card) return;
+  // 옮긴 사진의 ▲▼ 버튼이 누르던 그 자리에 오게. 화면을 다시 그리면서 위쪽 사진이 뒤늦게 자리 잡으면 한 번 더 맞춤
+  const fix=()=>{ try{ if(card.isConnected) keepCardHead(card, y0); }catch(e){} };
+  fix();
+  const imgs=[...document.querySelectorAll('#writeImages .photo-card')].slice(0,j+1).map(c=>c.querySelector('.ei-photo img')).filter(im=>im && !im.complete);
+  if(imgs.length){ let left=imgs.length; const box=card.closest('.up-body'); let moved=false;
+    const stop=()=>{ moved=true; }; if(box){ ['wheel','touchstart','pointerdown'].forEach(ev=>box.addEventListener(ev,stop,{once:true,passive:true})); }   // 그사이 직접 움직였으면 손대지 않음
+    imgs.forEach(im=>{ const done=()=>{ if(!moved) fix(); left--; }; im.addEventListener('load',done,{once:true}); im.addEventListener('error',done,{once:true}); }); }
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+  setTimeout(()=>card.classList.remove('flash'),1400);
 }
 function moveEditImageTop(idx){
   if(!_editImages||idx<=0||idx>=_editImages.length)return;
@@ -9583,13 +9595,25 @@ function applyMobileMosaic(){ if(!_mz||_mz.applying)return;
   closeMobileMosaic();
 }
 function closeMobileMosaic(){ close_('mzOverlay'); _mz=null; }
+/* 사진을 ▲▼로 옮긴 뒤: 그 사진의 머리줄(▲▼ 버튼이 있는 줄)이 누르기 전과 같은 높이에 오게 스크롤
+   → 손가락·마우스를 옮기지 않고 같은 자리에서 이어서 누를 수 있음. 맨 위·맨 아래라 그만큼 못 움직이면 머리줄이 보이는 곳까지만 */
+function cardHeadTop(card){ const h=card&&(card.querySelector('.photo-head')||card); return h?h.getBoundingClientRect().top:null; }
+function keepCardHead(card, y0){
+  if(!card) return;
+  const head=card.querySelector('.photo-head')||card, box=card.closest('.up-body');
+  const sc=box || document.scrollingElement || document.documentElement;
+  if(y0!=null) sc.scrollTop += head.getBoundingClientRect().top - y0;
+  const r=head.getBoundingClientRect(), top=(box?box.getBoundingClientRect().top:0)+6, bottom=(box?box.getBoundingClientRect().bottom:window.innerHeight)-6;
+  if(r.top<top) sc.scrollTop -= top-r.top; else if(r.bottom>bottom) sc.scrollTop += r.bottom-bottom;
+}
 function movePhoto(ph,dir){
   const i=photos.indexOf(ph), j=i+dir;
   if(i<0||j<0||j>=photos.length)return;
+  const y0=cardHeadTop(ph.el);
   photos.splice(i,1);photos.splice(j,0,ph);
   const list=$('#photoList');photos.forEach(p=>list.appendChild(p.el)); // 같은 DOM 노드를 옮겨 상태 유지
   updatePhotoOrder();
-  try{ ph.el.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}   // 옮긴 사진이 보이게
+  try{ keepCardHead(ph.el, y0); }catch(e){}   // 옮긴 사진의 ▲▼ 버튼이 누르던 그 자리에 오게
 }
 function movePhotoTop(ph){
   const i=photos.indexOf(ph); if(i<=0)return;         // 이미 맨 앞이면 그대로
