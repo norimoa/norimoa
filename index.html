@@ -1586,12 +1586,24 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   /* 좁은 화면에서 닉네임이 한 글자씩 세로로 꺾이지 않게: 이름·소속은 한 줄로(길면 …), 아주 좁으면 여백·버튼을 조금 줄임 */
   .author-card .ac-who > div:last-child{min-width:0}
   .author-card .ac-who b{display:block}
+  /* 이름 바로 옆 팔로우 버튼: 이름이 길면 이름만 …로 줄고 버튼은 그대로 */
+  .author-card .ac-nm{display:flex;align-items:center;gap:8px;min-width:0}
+  .author-card .ac-nm b{flex:0 1 auto;min-width:0}
+  .author-card .ac-follow{flex:0 0 auto;padding:3px 10px;font-size:12px;line-height:1.5;white-space:nowrap;cursor:pointer}
+  /* 관리자가 남의 글을 볼 때(팔로우 + 수정·삭제 버튼이 함께 있음): 휴대폰 너비에서는 자리가 모자라 날짜를 이름 아래 줄로 내림 */
+  .author-card .ac-date-in{display:none}
+  @media(max-width:560px){
+    .author-card.ac-tight .ac-date{display:none}
+    .author-card.ac-tight .ac-date-in{display:inline}
+  }
   .author-card .ac-who b,.author-card .ac-who small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
   @media(max-width:380px){
     .author-card{gap:8px;padding:12px}
     .author-card .ac-who{gap:9px}
     .author-card .av{width:38px;height:38px}
     .author-card .ac-date{font-size:11.5px}
+    .author-card .ac-nm{gap:6px}
+    .author-card .ac-follow{padding:2px 8px;font-size:11.5px}
     .author-card .ac-actions{margin-left:0;gap:6px}
     .author-card .ac-actions .pa-ico{width:34px;height:34px}
   }
@@ -3106,7 +3118,7 @@ function renderStories(){
 }
 function toggleFollow(id){const tt=t(id);tt.following=!tt.following;renderFeed();
   if($('#socialOverlay').classList.contains('on'))renderSocial();
-  toast(tt.following?`${tt.name} 팔로우했어요`:'팔로우를 취소했어요');}
+  toast(tt.following?`${tt.name} 팔로우했어요`:'팔로우를 취소했어요'); try{ syncFollowButtons(); }catch(e){} }
 function likePost(i,btn){const p=window._feed[i];p.liked=!p.liked;p.like+=p.liked?1:-1;renderFeed();if(p.liked)notifyAuthor(p,'like');}
 
 /* ---------------- 공통 모달 open/close ---------------- */
@@ -4183,6 +4195,33 @@ async function loadFollows(){
     (data||[]).forEach(r=>myFollowing.add(r.following_id));}catch(e){}
 }
 function isFollowingUser(uid){return myFollowing.has(uid);}
+/* 글 맨 위 작성자 상자의 이름 옆 팔로우 버튼 (내 글·로그인 전에는 없음) — null이면 버튼 없음, true/false는 팔로우 여부 */
+function acFollowState(p){
+  if(!p) return null;
+  if(p.db){ if(!(SB&&authUser&&p.user_id) || p.user_id===authUser.id) return null; return myFollowing.has(p.user_id); }
+  const a=authorOf(p); if(!a || a.me || p.tid==='me') return null;
+  return !!a.following;
+}
+function acFollowHTML(p){ const s=acFollowState(p); if(s===null) return '';
+  return `<button type="button" class="foll-btn ac-follow ${s?'':'off'}" onclick="acFollowToggle(event)">${s?'팔로잉':'+ 팔로우'}</button>`; }
+/* 다른 곳(프로필 창 등)에서 팔로우가 바뀌어도 글 위 버튼과 둘러보기 목록의 버튼이 같은 상태로 보이게 */
+function syncFollowButtons(p){
+  const cur=(typeof _currentPost!=='undefined')?_currentPost:null, s=acFollowState(cur);
+  document.querySelectorAll('#postBody .ac-follow').forEach(b=>{ if(s===null){ b.remove(); return; } b.classList.toggle('off',!s); b.textContent=s?'팔로잉':'+ 팔로우'; });
+  const st=acFollowState(p); if(st===null) return;
+  const key=p.db?`toggleFollowUser('${p.user_id}')`:`toggleFollow('${(authorOf(p)||{}).id}')`;
+  document.querySelectorAll('#browseFeed .foll-btn').forEach(b=>{ if((b.getAttribute('onclick')||'').includes(key)){ b.classList.toggle('off',!st); b.textContent=st?'팔로잉':'+ 팔로우'; } });
+}
+async function acFollowToggle(ev){
+  ev.stopPropagation();   // 이름 옆 버튼을 눌러도 프로필이 열리지 않게
+  const p=_currentPost, btn=ev.currentTarget; if(!p || acFollowState(p)===null) return;
+  if(p.db){ if(btn.disabled) return; btn.disabled=true; const was=myFollowing.has(p.user_id);
+    try{ await toggleFollowUser(p.user_id); }catch(e){} btn.disabled=false;
+    const now=myFollowing.has(p.user_id); if(now!==was){ const a=authorOf(p); toast(now?`${(a&&a.name)||'선생님'} 팔로우했어요`:'팔로우를 취소했어요'); }
+    try{ renderFeed(); }catch(e){} }
+  else { const a=authorOf(p); toggleFollow(a.id); }
+  syncFollowButtons(p);
+}
 async function followUser(uid){
   if(!(SB && authUser)||!uid||uid===authUser.id)return;
   myFollowing.add(uid);
@@ -4203,7 +4242,7 @@ async function unfollowUser(uid){
 async function toggleFollowUser(uid){
   if(!(SB && authUser)){toast('로그인 후 팔로우할 수 있어요');return;}
   try{ if(myFollowing.has(uid))await unfollowUser(uid); else await followUser(uid); }catch(e){}
-  syncStats();
+  syncStats(); try{ syncFollowButtons(); }catch(e){}
 }
 async function countFollows(col,uid){
   if(!(SB && uid))return 0;
@@ -4790,10 +4829,10 @@ function renderPostPage(p){
       ${(catChips||ageChips)?`<div class="ph-cats">${catChips}${ageChips}</div>`:''}
       ${nuriChips?`<div class="ph-nuri">${nuriChips}</div>`:''}
     </div>
-    <div class="card author-card">
+    <div class="card author-card${(canEdit(p)&&acFollowState(p)!==null)?' ac-tight':''}">
       <div class="ac-who" onclick="openAuthor(_currentPost)">
         <div class="av" style="${avStyle(a)}">${avInner(a)}</div>
-        <div><b>${a?a.name:'선생님'}</b><small>${(a&&a.org)||''}</small></div>
+        <div><span class="ac-nm"><b>${a?a.name:'선생님'}</b>${acFollowHTML(p)}</span><small>${(a&&a.org)||''}${p.date?`<span class="ac-date-in">${(a&&a.org)?' · ':''}${esc(p.date)}</span>`:''}</small></div>
       </div>
       ${p.date?`<span class="ac-date">${esc(p.date)}</span>`:''}
       ${canEdit(p)?`<div class="ac-actions">
