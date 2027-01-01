@@ -1436,6 +1436,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .attach-item .ax{border:none;background:none;color:#c33;font-size:14px;cursor:pointer}
   .attach-item .ax2{border:none;background:#f3eee9;color:#6b5c4f;cursor:pointer;display:flex;align-items:center;gap:3px;flex:0 0 auto;padding:5px 9px;border-radius:8px;font-size:11.5px;font-weight:700;white-space:nowrap}
   .attach-item .ax2 svg{width:13px;height:13px}
+  .attach-mz-hint{font-size:11.5px;color:var(--sub);line-height:1.5;margin:2px 2px 0}
   .attach-list{display:flex;flex-direction:column;gap:8px}
   .attach-chip{display:flex;align-items:center;gap:9px;border:1px solid #e7dcd6;background:#fcf4f1;border-radius:11px;padding:12px 14px;font-size:13.5px;color:#555}
   .attach-chip b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -5244,7 +5245,7 @@ async function openEdit(){
     const _ts=$('#tripSec'); if(_ts){ _ts.innerHTML=''; _ts.style.display='none'; } }   // 예전 글의 정보표 DOM 잔상 제거(안 그러면 다른 글 값이 덮어써짐)
   sel={age:p.age||'선택 안함', nuri:new Set(p.nuri||[]), cat:new Set(catLabelsToKeys(p.categories||[])), tags:[...(p.tags||[])]};
   _postPriv=!!p.priv; { const pc=$('#postPrivChk'); if(pc)pc.checked=_postPriv; }   // '나만 보기' 상태 불러오기
-  attachments=(p.attachments||[]).map(a=>({name:a.name,size:a.size,url:a.url}));
+  attachments=(p.attachments||[]).map(a=>mzKeep({name:a.name,size:a.size,url:a.url},a));
   postRefs=(p.refs||[]).map(r=>({...r}));
   loadFlowsForEdit(p.desc||'');
   _flowHost=null; _flowHostBaseline='';
@@ -9064,14 +9065,14 @@ function openCommPdfMosaicEdit(i){
 /* 지금 보고 있는 페이지의 모자이크 박스(수정한 내용)를 pg.boxes에 저장(아직 굽지는 않음) */
 function commPdfEditSaveCurrentBoxes(){
   const st=_commPdfEdit; if(!st||!_ie)return;
-  const a=_commAtts[st.attIdx]; if(!a)return;
+  const a=(st.list||_commAtts)[st.attIdx]; if(!a)return;
   const pg=a.pdfPages[st.pageIdx];
   const W=_ie.cv.width, H=_ie.cv.height;
   if(pg) pg.boxes=_ie.boxes.map(b=>({x:b.x/W, y:b.y/H, w:b.w/W, h:b.h/H, on:b.on!==false, shape:b.shape}));
 }
 function stepCommPdfMosaicEdit(){
   const st=_commPdfEdit; if(!st)return;
-  const a=_commAtts[st.attIdx]; if(!a){_commPdfEdit=null;return;}
+  const a=(st.list||_commAtts)[st.attIdx]; if(!a){_commPdfEdit=null;return;}
   const pages=a.pdfPages;
   const pg=pages[st.pageIdx];
   openImgEdit(pg.raw, {
@@ -9089,16 +9090,40 @@ function stepCommPdfMosaicEdit(){
 }
 async function finishCommPdfMosaicEdit(){
   const st=_commPdfEdit; _commPdfEdit=null; if(!st)return;
-  const a=_commAtts[st.attIdx]; if(!a)return;
+  const render=st.render||renderCommAttachList;
+  const a=(st.list||_commAtts)[st.attIdx]; if(!a)return;
+  // 놀이글 첨부: 가린 곳이 하나도 없으면 원본 PDF를 그대로 둠 (괜히 그림 PDF로 바꾸지 않음)
+  if(st.keepIfEmpty && !a.mz && !a.pdfPages.some(pg=>(pg.boxes||[]).some(b=>b.on!==false))){ setTimeout(()=>toast('가린 곳이 없어 원본 파일 그대로 두었어요'),30); render(); return; }   // 수정 화면이 닫히며 띄우는 안내보다 나중에 보이게
   showUploading(true,'수정한 내용으로 PDF를 다시 만드는 중이에요…');
   try{
     const baked=[]; for(const pg of a.pdfPages) baked.push(await bakePdfPage(pg));
     const file=await buildPdfFromImages(baked, a.pdfPages.map(p=>p.wmm), a.pdfPages.map(p=>p.hmm), a.pdfOrigName||a.name);
     file._pdfPages=a.pdfPages;
-    a.file=file; a.url=URL.createObjectURL(file); a.size=file.size;
+    a.file=file; a.url=URL.createObjectURL(file); a.size=file.size; a.mz=true;   // mz: 모자이크해서 다시 만든 PDF
     toast('모자이크 수정을 반영했어요');
   }catch(e){ toast('PDF를 다시 만들지 못했어요: '+(e.message||e)); }
-  finally{ showUploading(false); renderCommAttachList(); }
+  finally{ showUploading(false); render(); }
+}
+/* ===== 놀이글 첨부 PDF: 모자이크 직접 하기 (행정자료실과 같은 수정 화면) =====
+   자동으로 바꾸지는 않고, 첨부 목록의 '모자이크' 버튼을 눌렀을 때만 페이지를 펼쳐서 가릴 곳을 고르게 함.
+   (활동지처럼 가릴 게 없는 PDF는 원본 그대로 올라감) */
+function canMosaicPlayAtt(a){ return !!(a && isPdfAtt(a) && (a.file || /^https?:/i.test(a.url||''))); }
+async function openPlayPdfMosaic(i){
+  const a=attachments[i]; if(!a || !canMosaicPlayAtt(a)) return;
+  if(!a.pdfPages){
+    showUploading(true,'PDF 페이지를 펼치는 중이에요… (페이지 수에 따라 시간이 걸려요)');
+    try{
+      let file=a.file;
+      if(!file){ const res=await fetch(a.url); if(!res.ok) throw new Error('파일을 불러오지 못했어요'); file=new File([await res.blob()], a.name||'file.pdf', {type:'application/pdf'}); }
+      const pages=await renderPdfPages(file);
+      if(a.mz) pages.forEach(pg=>{ pg.baked=true; });   // 이미 모자이크해서 올린 PDF → 다시 만들 때 로고를 또 찍지 않음
+      a.pdfPages=pages; a.pdfOrigName=a.name;
+    }catch(e){ toast('PDF를 열지 못했어요: '+(e.message||e)); return; }
+    finally{ showUploading(false); }
+  }
+  if(attachments[i]!==a) return;   // 펼치는 동안 목록이 바뀐 경우
+  _commPdfEdit={attIdx:i, pageIdx:0, list:attachments, render:renderAttachList, keepIfEmpty:true};
+  stepCommPdfMosaicEdit();
 }
 
 $('#file').addEventListener('change',e=>{pePendingClear();addFiles(e.target.files);e.target.value='';});
@@ -9117,21 +9142,25 @@ function addAttachments(list){
 function renderAttachList(){
   const box=$('#attachList');if(!box)return;box.innerHTML='';
   attachments.forEach((a,i)=>{const el=document.createElement('div');el.className='attach-item';
-    el.innerHTML=`<span>${ICO_DOC}</span><span class="an">${esc(a.name)}</span><span class="asz">${fmtSize(a.size)}</span><button class="ax" title="삭제">✕</button>`;
+    el.innerHTML=`<span>${ICO_DOC}</span><span class="an">${esc(a.name)}</span><span class="asz">${fmtSize(a.size)}</span>${canMosaicPlayAtt(a)?`<button type="button" class="ax2" title="PDF 속 얼굴·이름 등을 직접 가릴 수 있어요">${ICO.edit}${a.mz?'모자이크 수정':'모자이크'}</button>`:''}<button class="ax" title="삭제">✕</button>`;
+    const mb=el.querySelector('.ax2'); if(mb)mb.onclick=()=>openPlayPdfMosaic(i);
     el.querySelector('.ax').onclick=()=>{attachments.splice(i,1);renderAttachList();};
     box.appendChild(el);});
+  if(attachments.some(canMosaicPlayAtt)){ const h=document.createElement('div'); h.className='attach-mz-hint';
+    h.textContent="PDF에 아이 얼굴·이름이 있으면 '모자이크'를 눌러 직접 가릴 수 있어요 · 가리면 글자를 선택할 수 없는 그림 PDF로 바뀌어요"; box.appendChild(h); }
 }
+function mzKeep(o,a){ if(a&&a.mz) o.mz=1; return o; }   // 모자이크해서 만든 PDF라는 표시를 글에 함께 저장 (나중에 다시 수정할 때 로고를 또 찍지 않게)
 async function uploadAttachments(){
   const out=[];
   for(const a of attachments){
-    if(a.url && !a.file){out.push({name:a.name,size:a.size,url:a.url});continue;}
+    if(a.url && !a.file){out.push(mzKeep({name:a.name,size:a.size,url:a.url},a));continue;}
     if(SB && authUser){
       const path=`${authUser.id}/files/${Date.now()}_${(a.name||'file').replace(/[^\w.\-]/g,'_')}`;
       const up=await SB.storage.from(STORAGE_BUCKET).upload(path,a.file,{contentType:a.file.type||'application/octet-stream'});
       if(up.error)throw up.error;
       const {data:pub}=SB.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-      out.push({name:a.name,size:a.size,url:pub.publicUrl});
-    }else{ out.push({name:a.name,size:a.size,url:a.url}); }
+      out.push(mzKeep({name:a.name,size:a.size,url:pub.publicUrl},a));
+    }else{ out.push(mzKeep({name:a.name,size:a.size,url:a.url},a)); }
   }
   return out;
 }
