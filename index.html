@@ -5548,6 +5548,9 @@ async function openNotif(){
   }catch(err){ try{ toast('알림을 여는 중 문제가 생겼어요'); }catch(e){} try{ console.warn('openNotif error', err); }catch(e){} }
 }
 function notifPost(n){ return n.post || (n.postId ? allPosts().find(p=>p.id===n.postId) : null); }
+/* 알림의 '방금·3분 전·2일 전' 글자는 목록을 그리는 지금 시각 기준으로 다시 계산
+   (예전엔 알림을 불러온 순간의 글자를 그대로 써서, 앱을 켜 둔 채 며칠 지나도 '방금'으로 남는 일이 있었음) */
+function notifWhen(n){ return (n && n.ts) ? whenText(n.ts) : ((n && n.when) || ''); }
 function renderNotifList(){
   const box=$('#notifList');box.innerHTML='';
   if(!notifications.length){box.innerHTML='<div class="empty">아직 받은 알림이 없어요<br><span style="font-size:12px;color:#a89a90">다른 선생님이 내 놀이에 좋아요·댓글을 남기거나 나를 팔로우하면 여기에 쌓여요</span></div>';return;}
@@ -5562,7 +5565,7 @@ function renderNotifList(){
       :'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>';
     const el=document.createElement('div');el.className='notif-row'+(n.read?'':' unread');
     el.innerHTML=`<div class="av" style="${avStyle(n)}">${avInner(n)}</div>
-      <div class="nb"><p><b class="nt-name">${esc(n.name)}</b>${txt}</p><small>${n.when}</small></div><span class="nt-ic k-${n.kind==='like'?'like':n.kind==='comment'?'comment':'follow'}">${ic}</span>`;
+      <div class="nb"><p><b class="nt-name">${esc(n.name)}</b>${txt}</p><small>${esc(notifWhen(n))}</small></div><span class="nt-ic k-${n.kind==='like'?'like':n.kind==='comment'?'comment':'follow'}">${ic}</span>`;
     if(post)el.onclick=()=>{close_('notifOverlay');openPost(post, false, /comment|reply/.test(n.kind||'')?{actorId:n.actorId,text:n.text}:null);};   // 댓글 알림은 그 글의 댓글 자리로
     // 프로필 사진이나 이름을 누르면 그 사람 프로필로 (그 밖의 자리를 누르면 지금처럼 해당 글로)
     if(n.actorId){
@@ -5576,7 +5579,7 @@ function renderNotifList(){
 function notifyAuthor(post, kind, text){
   const a=authorOf(post);if(!a)return;
   if(a.id==='me'){ // 내 글이면 내 알림함에 표시(데모)
-    notifications.unshift({init:(profile.nick||'윤')[0],name:profile.nick,color:'#5b8def',kind,post,when:'방금',read:false,text});
+    notifications.unshift({init:(profile.nick||'윤')[0],name:profile.nick,color:'#5b8def',kind,post,ts:Date.now(),when:'방금',read:false,text});
     renderBell();
   }
 }
