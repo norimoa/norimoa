@@ -477,6 +477,7 @@ if('serviceWorker' in navigator){addEventListener('load',function(){navigator.se
   .flow-sub-line{position:absolute;width:0;border-left:1.5px solid #e59ab3;pointer-events:none}
   .flow-sub-line.h{height:0;border-left:0;border-top:1.5px solid #e59ab3}
   .flow-sub .fd-svg.fd-lg{max-height:none}
+  .flow-sub.fs-rad .fd-svg.fd-lg .fd-label{font-size:16px}   /* 줄여서 보여주는 방사형: 이름 글씨는 조금 키워 읽히게 */
   .flow-sub.fs-side{position:absolute;margin:0;padding:4px 6px 4px;border-radius:12px}
   .flow-sub.fs-tiny .fd-svg{pointer-events:none}   /* 작은 박스: 어디를 눌러도 크게 보기 */
   .flow-sub.fs-tiny .fd-svg text{display:none}
@@ -10838,11 +10839,12 @@ function postFlowCardHTML(post, where){
    1) 분홍 점 아래가 비어 있으면 → 점 밑에 큰 박스를 두고 분홍 선으로 이음
    2) 아래에 다른 점이 있으면(방사형 맨 위 점 등) → 점 바로 옆에 작은 박스를 붙이고 분홍 선으로 이음.
       이때 글씨가 읽을 수 없게 작아지면 사진만 보여주고(fs-tiny), 박스를 누르면 크게 보기가 열림 */
+const FLOW_SUB_MIN_SCALE=0.72;   // 이보다 더 줄이면 점 이름이 읽기 어려움(이름 글씨 약 11px)
 function layoutFlowSub(card){
   const sub=card.querySelector('.flow-sub'), svg=card.querySelector('.flow-diagram .fd-svg'); if(!sub||!svg) return;
   const cr=card.getBoundingClientRect(); if(!cr.width) return;   // 아직 화면에 안 보이는 상태
   const mini=sub.querySelector('.fd-svg');
-  card.querySelectorAll('.flow-sub-line').forEach(x=>x.remove()); sub.removeAttribute('style'); sub.classList.remove('fs-side','fs-tiny'); sub.classList.add('lined');
+  card.querySelectorAll('.flow-sub-line').forEach(x=>x.remove()); sub.removeAttribute('style'); sub.classList.remove('fs-side','fs-tiny','fs-rad'); sub.classList.add('lined');
   if(mini){ if(!mini.dataset.vb) mini.dataset.vb=mini.getAttribute('viewBox'); else mini.setAttribute('viewBox',mini.dataset.vb); }
   const cur=svg.querySelector('.fd-ring.fd-self, .fd-dot.fd-self, .fd-center.fd-self'); if(!cur) return;   // 분홍 점이 없으면 도식 아래에 그대로
   const cs=getComputedStyle(card), bl=parseFloat(cs.borderLeftWidth)||0, bt=parseFloat(cs.borderTopWidth)||0;
@@ -10851,12 +10853,27 @@ function layoutFlowSub(card){
   const g=cur.closest('g')||cur, gb=g.getBoundingClientRect();
   const marks=[...svg.querySelectorAll('circle.fd-ring, circle.fd-dot, circle.fd-center')], texts=[...svg.querySelectorAll('text')];
   const addLine=(cls,l,t,wd,ht)=>{ const ln=document.createElement('div'); ln.className='flow-sub-line'+cls; ln.style.left=(l-cr.left-bl)+'px'; ln.style.top=(t-cr.top-bt)+'px'; if(wd!=null)ln.style.width=wd+'px'; if(ht!=null)ln.style.height=ht+'px'; card.appendChild(ln); };
-  // ── 1) 점 바로 밑(카드 폭에 꽉 차는 큰 박스) ──
-  const w=cW;   // 컴퓨터·휴대폰 모두 카드 폭에 꽉 차게(점 이름이 읽히는 크기)
+  // ── 1) 점 바로 밑 ──
+  // 박스 크기 기준(도식 모양과 상관없이 같은 규칙): 카드 폭에 꽉 채우되,
+  //   ① 박스 안에서 가장 큰 동그라미가 위쪽 분홍 점보다 커지지 않게  ② 박스 높이가 화면 높이의 절반(최대 460px)을 넘지 않게 줄임.
+  //   다만 ③ 이름 글씨가 읽기 어려울 만큼 작아지기 전에 멈춤 → 휴대폰처럼 이미 작은 화면에서는 줄이지 않음.
+  //   (방사형은 정사각형에 가까워 넓은 화면에서 세로로 아주 커지므로 많이 줄고, 가로로 긴 곡선 흐름은 거의 그대로)
+  let w=cW, shrunkRad=false;
+  if(mini){ try{ const vb=mini.viewBox.baseVal, scs=getComputedStyle(sub);
+    const padX=(parseFloat(scs.paddingLeft)||0)+(parseFloat(scs.paddingRight)||0)+2*(parseFloat(scs.borderLeftWidth)||0);
+    if(vb && vb.width>0 && vb.height>0){
+      const sFull=(cW-padX)/vb.width;
+      let maxD=0; mini.querySelectorAll('circle').forEach(c=>{ const r=+c.getAttribute('r')||0; if(2*r>maxD) maxD=2*r; });
+      const sDot=maxD>0 ? 0.9*k.width/maxD : 1e9;
+      const sH=(Math.min(460, (window.innerHeight||900)*0.5)-34)/vb.height;
+      const sc=Math.min(sFull, Math.max(FLOW_SUB_MIN_SCALE, Math.min(sDot, sH)));
+      if(sc<sFull-0.005){ w=Math.min(cW, Math.round(sc*vb.width+padX)); shrunkRad=!!mini.querySelector('.fd-spoke'); }
+    } }catch(e){} }
   const left=Math.max(0, Math.min(kx-cL-w/2, cW-w));
   let clear=true;   // 분홍 점 아래로 곧게 내려갈 수 있는지
   marks.concat(texts).forEach(el=>{ if(g.contains(el)) return; const b=el.getBoundingClientRect(); if(b.left<kx+4 && b.right>kx-4 && b.top>gb.bottom-2) clear=false; });
   if(clear){
+    if(shrunkRad) sub.classList.add('fs-rad');
     sub.style.width=w+'px'; sub.style.marginLeft=left+'px';
     const x1=cL+left, x2=x1+w; let limit=-1e9;   // 박스 가로 범위에 걸리는 점·글씨의 아래끝까지만 끌어올림
     marks.forEach(c=>{ const b=c.getBoundingClientRect(), r=b.width/2+2, cx=b.left+b.width/2, cy=b.top+b.height/2; const dx=cx<x1?x1-cx:(cx>x2?cx-x2:0); if(dx<r) limit=Math.max(limit, cy+Math.sqrt(r*r-dx*dx)); });
@@ -10874,7 +10891,7 @@ function layoutFlowSub(card){
   const sr=svg.getBoundingClientRect(), LINE=18;
   const right=(cL+cW-k.right)>=(k.left-cL)-12;   // 양쪽이 비슷하면 오른쪽에
   let x1=right?k.right+LINE:cL, x2=right?cL+cW:k.left-LINE, sw=x2-x1;
-  if(sw<70){ sub.style.width=w+'px'; sub.style.marginLeft=((cW-w)/2)+'px'; return; }   // 옆에도 자리가 없으면 도식 아래 가운데에
+  if(sw<70){ if(shrunkRad) sub.classList.add('fs-rad'); sub.style.width=w+'px'; sub.style.marginLeft=((cW-w)/2)+'px'; return; }   // 옆에도 자리가 없으면 도식 아래 가운데에
   sub.classList.add('fs-side'); sub.style.width=sw+'px';
   const tsz=()=>{ const t=mini&&mini.querySelector('text'); if(!t) return 99; const b=t.getBoundingClientRect(); return b.height/Math.max(1,t.querySelectorAll('tspan').length); };
   if(mini && tsz()<8.5){ sub.classList.add('fs-tiny'); let a=1e9,b2=1e9,c=-1e9,d=-1e9;   // 글씨가 너무 작으면 사진(점)만 꽉 차게
